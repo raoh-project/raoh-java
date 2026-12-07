@@ -5,6 +5,8 @@ import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 
 import org.jspecify.annotations.Nullable;
 
@@ -12,6 +14,7 @@ import java.math.BigDecimal;
 import java.math.BigInteger;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.BiFunction;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -57,11 +60,13 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
      * @return a new decoder that fails with {@link ErrorCodes#OUT_OF_RANGE} if below
      */
     public DecimalDecoder<I> min(BigDecimal n, @Nullable String message) {
+        var bound = described(n);
+        var defaultMessage = "must be at least " + MessageForm.of(bound);
         return chain((value, path) -> {
             if (value.compareTo(n) < 0) {
-                var meta = Map.<String, Object>of("min", n, "actual", value);
+                var meta = Map.<String, Object>of("min", bound, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_MINIMUM, message,
-                        String.format(Locale.ROOT, "must be at least %s", n), meta);
+                        defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -85,11 +90,13 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
      * @return a new decoder that fails with {@link ErrorCodes#OUT_OF_RANGE} if above
      */
     public DecimalDecoder<I> max(BigDecimal n, @Nullable String message) {
+        var bound = described(n);
+        var defaultMessage = "must be at most " + MessageForm.of(bound);
         return chain((value, path) -> {
             if (value.compareTo(n) > 0) {
-                var meta = Map.<String, Object>of("max", n, "actual", value);
+                var meta = Map.<String, Object>of("max", bound, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_MAXIMUM, message,
-                        String.format(Locale.ROOT, "must be at most %s", n), meta);
+                        defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -117,14 +124,18 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
      * @throws IllegalArgumentException if {@code min} is greater than {@code max}
      */
     public DecimalDecoder<I> range(BigDecimal min, BigDecimal max, @Nullable String message) {
+        var lower = described(min);
+        var upper = described(max);
         if (min.compareTo(max) > 0) {
-            throw new IllegalArgumentException(String.format(Locale.ROOT, "min (%s) must not be greater than max (%s)", min, max));
+            throw new IllegalArgumentException("min (" + MessageForm.of(lower) + ") must not be greater than max ("
+                    + MessageForm.of(upper) + ")");
         }
+        var defaultMessage = "must be between " + MessageForm.of(lower) + " and " + MessageForm.of(upper);
         return chain((value, path) -> {
             if (value.compareTo(min) < 0 || value.compareTo(max) > 0) {
-                var meta = Map.<String, Object>of("min", min, "max", max, "actual", value);
+                var meta = Map.<String, Object>of("min", lower, "max", upper, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_RANGE, message,
-                        String.format(Locale.ROOT, "must be between %s and %s", min, max), meta);
+                        defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -148,7 +159,7 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
     public DecimalDecoder<I> positive(@Nullable String message) {
         return chain((value, path) -> {
             if (value.compareTo(BigDecimal.ZERO) <= 0) {
-                var meta = Map.<String, Object>of("min", BigDecimal.ZERO, "actual", value);
+                var meta = Map.<String, Object>of("min", BigDecimal.ZERO, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_POSITIVE, message, "must be positive", meta);
             }
             return Result.ok(value);
@@ -173,7 +184,7 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
     public DecimalDecoder<I> negative(@Nullable String message) {
         return chain((value, path) -> {
             if (value.compareTo(BigDecimal.ZERO) >= 0) {
-                var meta = Map.<String, Object>of("max", BigDecimal.ZERO, "actual", value);
+                var meta = Map.<String, Object>of("max", BigDecimal.ZERO, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_NEGATIVE, message, "must be negative", meta);
             }
             return Result.ok(value);
@@ -198,7 +209,7 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
     public DecimalDecoder<I> nonNegative(@Nullable String message) {
         return chain((value, path) -> {
             if (value.compareTo(BigDecimal.ZERO) < 0) {
-                var meta = Map.<String, Object>of("min", BigDecimal.ZERO, "actual", value);
+                var meta = Map.<String, Object>of("min", BigDecimal.ZERO, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_NON_NEGATIVE, message, "must be non-negative", meta);
             }
             return Result.ok(value);
@@ -223,7 +234,7 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
     public DecimalDecoder<I> nonPositive(@Nullable String message) {
         return chain((value, path) -> {
             if (value.compareTo(BigDecimal.ZERO) > 0) {
-                var meta = Map.<String, Object>of("max", BigDecimal.ZERO, "actual", value);
+                var meta = Map.<String, Object>of("max", BigDecimal.ZERO, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_NON_POSITIVE, message, "must be non-positive", meta);
             }
             return Result.ok(value);
@@ -257,11 +268,12 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
         if (n.signum() == 0) {
             throw new IllegalArgumentException("divisor must not be zero");
         }
+        var divisor = described(n);
+        var defaultMessage = "must be a multiple of " + MessageForm.of(divisor);
         return chain((value, path) -> {
             if (!isMultiple(value, n)) {
-                var meta = Map.<String, Object>of("divisor", n, "actual", value);
-                return Result.failWith(path, ErrorCodes.NOT_MULTIPLE_OF, message,
-                        String.format(Locale.ROOT, "must be a multiple of %s", n), meta);
+                var meta = Map.<String, Object>of("divisor", divisor, "actual", described(value));
+                return Result.failWith(path, ErrorCodes.NOT_MULTIPLE_OF, message, defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -367,6 +379,15 @@ public final class DecimalDecoder<I extends @Nullable Object> implements Decoder
     public DecimalDecoder<I> refine(Predicate<? super BigDecimal> ok,
                                     BiFunction<? super BigDecimal, ? super Path, ? extends Result<BigDecimal>> onFail) {
         return chain((value, path) -> ok.test(value) ? Result.ok(value) : onFail.apply(value, path));
+    }
+
+    /**
+     * A bound or a decoded value as an issue holds it: a {@link BigDecimal} is kept as it is, and
+     * an instance of a subclass, which a caller's {@code map} or bound can be, is named by its
+     * class rather than written by its own {@code toString}.
+     */
+    private static Object described(BigDecimal value) {
+        return Objects.requireNonNull(MetaValues.describe(value));
     }
 
     private DecimalDecoder<I> chain(Decoder<BigDecimal, BigDecimal> constraint) {

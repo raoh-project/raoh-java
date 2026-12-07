@@ -46,6 +46,7 @@ net.unit8.raoh.json.JsonDecoders#long_ -> tools.jackson.databind.JsonNode#isInte
 net.unit8.raoh.json.JsonDecoders#long_ -> tools.jackson.databind.JsonNode#isMissingNode():boolean
 net.unit8.raoh.json.JsonDecoders#long_ -> tools.jackson.databind.JsonNode#isNull():boolean
 net.unit8.raoh.json.JsonDecoders#long_ -> tools.jackson.databind.JsonNode#numberValue():java.lang.Number
+net.unit8.raoh.json.JsonDecoders#map -> java.util.Collection#iterator():java.util.Iterator
 net.unit8.raoh.json.JsonDecoders#map -> java.util.Iterator#hasNext():boolean
 net.unit8.raoh.json.JsonDecoders#map -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.json.JsonDecoders#map -> java.util.Map$Entry#getKey():java.lang.Object
@@ -54,6 +55,7 @@ net.unit8.raoh.json.JsonDecoders#map -> java.util.Set#iterator():java.util.Itera
 net.unit8.raoh.json.JsonDecoders#map -> tools.jackson.databind.JsonNode#isMissingNode():boolean
 net.unit8.raoh.json.JsonDecoders#map -> tools.jackson.databind.JsonNode#isNull():boolean
 net.unit8.raoh.json.JsonDecoders#map -> tools.jackson.databind.JsonNode#isObject():boolean
+net.unit8.raoh.json.JsonDecoders#map -> tools.jackson.databind.JsonNode#propertyNames():java.util.Collection
 net.unit8.raoh.json.JsonDecoders#map -> tools.jackson.databind.JsonNode#properties():java.util.Set
 net.unit8.raoh.json.JsonDecoders#nullable -> tools.jackson.databind.JsonNode#isNull():boolean
 net.unit8.raoh.json.JsonDecoders#nullableField -> tools.jackson.databind.JsonNode#get(java.lang.String):tools.jackson.databind.JsonNode
@@ -83,6 +85,7 @@ net.unit8.raoh.json.JsonTreeReader#readValue -> tools.jackson.core.JsonParser#cu
 net.unit8.raoh.json.JsonTreeReader#readValue -> tools.jackson.core.JsonParser#getString():java.lang.String
 net.unit8.raoh.json.JsonTreeReader#readValue -> tools.jackson.core.JsonParser#nextToken():tools.jackson.core.JsonToken
 net.unit8.raoh.json.JsonTreeReader#readValue -> tools.jackson.core.exc.StreamReadException#<init>(tools.jackson.core.JsonParser,java.lang.String)
+net.unit8.raoh.json.JsonTreeReader#text -> tools.jackson.core.exc.StreamReadException#<init>(tools.jackson.core.JsonParser,java.lang.String)
 
 [the receiver is an object Raoh created: a collection, map, iterator or stream it built, or the result of a JDK parser it called]
 net.unit8.raoh.json.JsonDecoders#list -> java.util.ArrayList#add(java.lang.Object):boolean
@@ -100,6 +103,8 @@ net.unit8.raoh.json.JsonTreeReader#readValue -> java.util.ArrayDeque#pop():java.
 net.unit8.raoh.json.JsonTreeReader#readValue -> java.util.ArrayDeque#push(java.lang.Object):void
 
 [builds a map whose keys are String constants]
+net.unit8.raoh.json.JsonDecoders#allowBlankBase -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
+net.unit8.raoh.json.JsonDecoders#map -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
 net.unit8.raoh.json.JsonDecoders#typeMismatch -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
 
 [the JSON reader works on a parser factory, a parser or tree nodes it created itself; the parser reads the caller's text, which is the input]

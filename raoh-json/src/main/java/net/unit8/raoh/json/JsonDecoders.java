@@ -4,6 +4,7 @@ import net.unit8.raoh.Err;
 import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.Issue;
 import net.unit8.raoh.Issues;
+import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Ok;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Presence;
@@ -23,6 +24,7 @@ import net.unit8.raoh.decode.builtin.LongDecoder;
 import net.unit8.raoh.decode.builtin.RecordDecoder;
 import net.unit8.raoh.decode.builtin.StringDecoder;
 import net.unit8.raoh.decode.combinator.*;
+import net.unit8.raoh.internal.Text;
 
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JacksonException;
@@ -195,7 +197,14 @@ public final class JsonDecoders {
             if (!in.isString()) {
                 return typeMismatch(in, path, "string");
             }
-            return Result.ok(in.asString());
+            // A tree from an ObjectMapper keeps a string that holds half a surrogate pair, which
+            // is no string of the model; JsonDecoders.read refuses such a document whole.
+            var s = in.asString();
+            if (!Text.is(s)) {
+                return Result.fail(path, ErrorCodes.TYPE_MISMATCH, "expected string",
+                        Map.of("expected", "string", "actual", Text.NOT_TEXT));
+            }
+            return Result.ok(s);
         };
     }
 
@@ -635,6 +644,15 @@ public final class JsonDecoders {
             }
             if (!in.isObject()) {
                 return typeMismatch(in, path, "object");
+            }
+            // A member name that is no text names no member of an object of the model, and has
+            // no path to report at: the node is then no object, which is said at its own path.
+            for (var name : in.propertyNames()) {
+                if (!Text.is(name)) {
+                    return Result.fail(path, ErrorCodes.TYPE_MISMATCH, MessageKeys.TYPE_MISMATCH_STRING_KEYS,
+                            "expected object with string keys, found " + Text.NOT_TEXT + " key",
+                            Map.of("expected", "object with string keys", "actual", Text.NOT_TEXT));
+                }
             }
             var issues = Issues.EMPTY;
             var results = new LinkedHashMap<String, V>();

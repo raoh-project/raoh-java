@@ -5,6 +5,8 @@ import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -174,11 +176,14 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
      */
     public ListDecoder<I, T> contains(@NonNull T element, @Nullable String message) {
         Objects.requireNonNull(element, "element must not be null");
+        // The element is compared as its class says (equals), and described as Raoh says: a
+        // value outside the value model is named by its class, not by its toString.
+        var expected = Objects.requireNonNull(MetaValues.describe(element));
+        var defaultMessage = "must contain " + MessageForm.of(expected);
         return chain((value, path) -> {
             if (!value.contains(element)) {
-                var meta = Map.<String, Object>of("expected", element);
-                return Result.failWith(path, ErrorCodes.MISSING_ELEMENT, message,
-                        String.format(Locale.ROOT, "must contain %s", element), meta);
+                var meta = Map.<String, Object>of("expected", expected);
+                return Result.failWith(path, ErrorCodes.MISSING_ELEMENT, message, defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -222,6 +227,7 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
     public ListDecoder<I, T> containsAllOf(List<? extends @NonNull T> elements, @Nullable String message) {
         List<T> required = List.copyOf(elements);
         if (required.isEmpty()) throw new IllegalArgumentException("elements must not be empty");
+        var expected = MetaValues.describeEach(required);
         return chain((value, path) -> {
             var valueSet = new HashSet<>(value);
             var missing = new ArrayList<T>();
@@ -231,10 +237,10 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
                 }
             }
             if (!missing.isEmpty()) {
-                var missingList = List.copyOf(missing);
-                var meta = Map.<String, Object>of("expected", required, "missing", missingList);
+                var missingList = MetaValues.describeEach(missing);
+                var meta = Map.<String, Object>of("expected", expected, "missing", missingList);
                 return Result.failWith(path, ErrorCodes.MISSING_ELEMENTS, message,
-                        String.format(Locale.ROOT, "must contain all of %s (missing: %s)", required, missingList),
+                        "must contain all of " + MessageForm.of(expected) + " (missing: " + MessageForm.of(missingList) + ")",
                         meta);
             }
             return Result.ok(value);
@@ -269,10 +275,12 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
                 }
             }
             if (duplicates != null) {
-                var duplicatesList = Collections.unmodifiableList(new ArrayList<>(duplicates));
+                // The duplicates are what the element decoder made, which may be any value: they
+                // are described, not written by their toString.
+                var duplicatesList = MetaValues.describeEach(duplicates);
                 var meta = Map.<String, Object>of("duplicates", duplicatesList);
                 return Result.failWith(path, ErrorCodes.DUPLICATE_ELEMENT, message,
-                        String.format(Locale.ROOT, "must not contain duplicates: %s", duplicatesList), meta);
+                        "must not contain duplicates: " + MessageForm.of(duplicatesList), meta);
             }
             return Result.ok(value);
         });

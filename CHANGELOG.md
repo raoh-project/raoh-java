@@ -10,6 +10,52 @@ detailed from the current development cycle onward.
 
 ## [Unreleased]
 
+### Changed
+
+- **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
+  and every string in its metadata must be text, a sequence of Unicode scalar values; a Java
+  string can hold half a surrogate pair, and such a string is refused with an
+  `IllegalArgumentException` when the issue is made. Its metadata holds values of the Raoh
+  Specification's value model alone: `null`, strings, booleans, the boxed numbers, `BigInteger`
+  and `BigDecimal` of exactly those classes, the `java.time` values, `UUID`, `URI`, enum
+  constants, `Presence` and `Optional` values of these, lists, sets and maps of these, and the
+  candidates of a `one_of_failed`. Anything else, a list, set or map that holds itself, or one
+  nested deeper than 1000 is refused the same way; a list shared at two places is kept. The copy
+  of the metadata reaches every depth, so changing a list a `refine` metadata function returned
+  no longer changes the issue, and an issue made from another issue's metadata copies nothing.
+  `Issues.toJsonList()` writes it in JDK lists, sets and maps.
+- **A message writes a metadata value as Raoh defines, and never by the `toString` of a class of
+  the program's.** `MessageResolver.interpolate` and `MessageResolver.DEFAULT` write a value of
+  the model as before (`[a, b]`, `{k=v}`, an enum constant by its name), any other value as its
+  class's name in angle brackets (`<CustomerId>`), and a list met again inside itself as
+  `<cycle>`.
+- **A decoder that puts a value it decoded into an issue describes it.** The duplicates
+  `unique()` lists, the elements `contains` and `containsAllOf` require, the bounds and value of a
+  `TemporalDecoder` over a caller's `Comparable`, a `BigDecimal` of a subclass, and the value
+  `oneOf` did not allow are kept where they are values of the model and named by their class
+  otherwise (`must not contain duplicates: [CustomerId]`); a string that is not text is named
+  `String with an unpaired surrogate`. They are still compared by their own `equals`, `hashCode`
+  and `compareTo`, as before.
+- **A path segment must be text.** `Path.append` and `Path.of` refuse a string that holds half a
+  surrogate pair.
+- **Configuration that is not text is refused when the decoder is made**: a field name, the
+  fields `strict` knows, an allowed value of `StringDecoder.oneOf`, the text `startsWith`,
+  `endsWith` and `includes` look for, the string `literal` expects, the discriminator field and
+  the tags of `discriminate`, and an enum constant's name in `enumOf`. A custom message, and the
+  code and message of `refine`, are checked when an issue is made with them.
+
+### Fixed
+
+- **An input string that is not text no longer reaches a decoded value, a path or an issue.**
+  `string()` of `ObjectDecoders` and `JsonDecoders` reports `type_mismatch` with `actual` `String
+  with an unpaired surrogate`. `JsonDecoders.readTree` refuses a document whose string or member
+  name holds half a surrogate pair, as it refuses a duplicate member name.
+- **A map with a key that names no member is no object.** `map(...)` of `ObjectDecoders`,
+  `MapDecoders` and `JsonDecoders`, and `strict`, report `type_mismatch` at the map's own path
+  when a key is not a string that is text, instead of putting the key into a path. `strict` over
+  a `Map` whose erased type holds a key of another class reported a `ClassCastException`; it
+  reports the same `type_mismatch`.
+
 ## [0.9.0] - 2026-10-05
 
 > **Read the Breaking entries under Changed before upgrading.** `pattern()` takes the pattern text

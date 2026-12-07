@@ -1,5 +1,7 @@
 package net.unit8.raoh;
 
+import net.unit8.raoh.internal.MessageForm;
+
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -42,8 +44,8 @@ final class Placeholders {
     }
 
     /**
-     * Replaces each placeholder with the matching metadata value, leaving placeholders
-     * with no matching key as written.
+     * Replaces each placeholder with the matching metadata value, written in its message form
+     * ({@link MessageForm}), leaving placeholders with no matching key as written.
      *
      * @param template the message template
      * @param meta     the metadata supplying placeholder values
@@ -54,7 +56,7 @@ final class Placeholders {
         var out = new StringBuilder();
         while (matcher.find()) {
             var replacement = meta.containsKey(matcher.group(1))
-                    ? String.valueOf(meta.get(matcher.group(1)))
+                    ? MessageForm.of(meta.get(matcher.group(1)))
                     : matcher.group();
             matcher.appendReplacement(out, Matcher.quoteReplacement(replacement));
         }

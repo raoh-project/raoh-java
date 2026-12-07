@@ -1,11 +1,12 @@
 package net.unit8.raoh;
 
 import net.unit8.raoh.internal.IssueBearingMeta;
+import net.unit8.raoh.internal.MetaValues;
+import net.unit8.raoh.internal.Text;
 
-import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.TreeMap;
 
 /**
  * A single validation issue describing what went wrong and where.
@@ -20,9 +21,21 @@ import java.util.TreeMap;
  * keys iterate in their natural {@code String} order, whatever map was passed in. Built-in
  * constraints build their metadata with {@code Map.of}, whose iteration order can differ between
  * JVM runs; the copy keeps that order out of {@link #meta()} and out of anything serialized from
- * it, such as {@link Issues#toJsonList()}. Keys must not be {@code null}; values may be. Only the
- * top-level map is copied and ordered: a value that is itself a collection or map, such as one a
- * {@code refine} metadata function returns, is kept as given.
+ * it, such as {@link Issues#toJsonList()}. Keys must not be {@code null}; values may be. The copy
+ * reaches every depth: a list, set or map in the metadata, such as one a {@code refine} metadata
+ * function returns, is copied too, so changing it afterwards does not change the issue.
+ *
+ * <p>An issue holds only what Raoh can write of it. Its code, message key and message, its
+ * metadata keys and every string in its metadata are text, sequences of Unicode scalar values; and
+ * its metadata holds values of the Raoh Specification's value model alone: {@code null}, strings,
+ * booleans, numbers ({@link Integer}, {@link Long}, {@link Double}, {@link java.math.BigDecimal}
+ * and the like, of exactly those classes), the values of {@code java.time}, enum constants,
+ * {@link Presence} and {@link java.util.Optional} values of these, lists, sets and maps of these,
+ * and the issues of a {@code one_of_failed}. A message writes them as Raoh defines, and runs no
+ * {@code toString} of a class of the program's. Anything else, or a list, set or map that holds
+ * itself, is refused when the issue is made. A decoder that puts a value it decoded into an issue,
+ * such as the duplicates {@code unique()} lists, names a value outside the model by its class
+ * instead.
  *
  * <p>An issue can hold other issues in its metadata: a {@code one_of_failed} issue's
  * {@code candidates} lists the issues each candidate failed with. They read as maps, the form
@@ -49,10 +62,16 @@ public record Issue(Path path, String code, String messageKey, String message,
      * @param message       a human-readable error message
      * @param meta          additional metadata about the issue; its keys must not be {@code null}
      * @param customMessage whether the message was explicitly set and should not be overridden by a {@link MessageResolver}
-     * @throws NullPointerException if {@code meta} or one of its keys is {@code null}
+     * @throws NullPointerException     if {@code meta} or one of its keys is {@code null}
+     * @throws IllegalArgumentException if the code, message key, message or a string of the metadata
+     *                                  is not text, or the metadata holds what is no value of the model
+     *                                  or a list, set or map that holds itself
      */
     public Issue {
-        meta = Collections.unmodifiableMap(new TreeMap<>(meta));
+        Text.require(code, "an issue's code");
+        Text.require(messageKey, "an issue's message key");
+        Text.require(message, "an issue's message");
+        meta = MetaValues.owned(meta);
     }
 
     /**
@@ -168,7 +187,7 @@ public record Issue(Path path, String code, String messageKey, String message,
         }
         // The issues below record the prefix and apply it when read: rebasing runs once per level
         // a failure is passed up, and rebuilding the whole tree each time would be quadratic.
-        var rebasedMeta = new java.util.LinkedHashMap<String, Object>();
+        var rebasedMeta = new LinkedHashMap<String, Object>();
         meta.forEach((key, value) -> rebasedMeta.put(key,
                 value instanceof IssueBearingMeta nested ? nested.rebased(prefix) : value));
         return new Issue(prefix.append(path), code, messageKey, message, rebasedMeta, customMessage);

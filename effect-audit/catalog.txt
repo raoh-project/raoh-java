@@ -126,6 +126,8 @@ java.time.OffsetDateTime#timeLineOrder():java.util.Comparator
 java.time.OffsetDateTime#toString():java.lang.String
 java.time.ZoneOffset#UTC:java.time.ZoneOffset
 java.util.AbstractList#<init>()
+java.util.AbstractMap#<init>()
+java.util.AbstractSet#<init>()
 java.util.ArrayDeque#<init>()
 java.util.ArrayList#<init>()
 java.util.ArrayList#<init>(int)
@@ -140,6 +142,7 @@ java.util.HashSet#<init>(int)
 java.util.LinkedHashMap#<init>()
 java.util.LinkedHashMap#<init>(int)
 java.util.LinkedHashMap#newLinkedHashMap(int):java.util.LinkedHashMap
+java.util.LinkedHashSet#newLinkedHashSet(int):java.util.LinkedHashSet
 java.util.LinkedHashSet#<init>()
 java.util.List#of():java.util.List
 java.util.List#of(java.lang.Object):java.util.List  -- stores the element; calls nothing on it
@@ -151,11 +154,14 @@ java.util.Objects#checkIndex(int,int):int
 java.util.Objects#requireNonNull(java.lang.Object):java.lang.Object  -- null-checks; calls nothing on the argument
 java.util.Objects#requireNonNull(java.lang.Object,java.lang.String):java.lang.Object  -- null-checks; calls nothing on the argument
 java.util.Optional#empty():java.util.Optional
+java.util.Optional#get():java.lang.Object  -- returns the value; calls nothing on it
 java.util.Optional#isEmpty():boolean
 java.util.Optional#of(java.lang.Object):java.util.Optional  -- stores the value; calls nothing on it
+java.util.Optional#ofNullable(java.lang.Object):java.util.Optional  -- stores the value; calls nothing on it
 java.util.Optional#orElse(java.lang.Object):java.lang.Object  -- returns the value or the argument; calls nothing on either
 java.util.ResourceBundle$Control#FORMAT_PROPERTIES:java.util.List
 java.util.Set#of():java.util.Set
+java.util.TreeMap#<init>()
 java.util.UUID#fromString(java.lang.String):java.util.UUID
 java.util.UUID#toString():java.lang.String
 java.util.concurrent.atomic.AtomicInteger#<init>(int)
@@ -173,6 +179,7 @@ net.unit8.notation199x.Normalization$Form#NFKC:net.unit8.notation199x.Normalizat
 net.unit8.notation199x.Normalization$Form#NFKD:net.unit8.notation199x.Normalization$Form
 net.unit8.notation199x.ScalarValues#compare(java.lang.String,java.lang.String):int
 net.unit8.notation199x.ScalarValues#count(java.lang.String):long
+net.unit8.notation199x.ScalarValues#halfAPairAt(java.lang.String):int
 net.unit8.notation199x.TemporalText#refusal(net.unit8.notation199x.TemporalText$Kind,java.lang.String):java.util.Optional
 net.unit8.notation199x.TemporalText$Kind#DATE:net.unit8.notation199x.TemporalText$Kind
 net.unit8.notation199x.TemporalText$Kind#DATETIME:net.unit8.notation199x.TemporalText$Kind
@@ -249,6 +256,7 @@ java.lang.String#contains(java.lang.CharSequence):boolean  -- calls the argument
 java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String  -- the locale is explicit, but it converts each argument with its toString() or formatTo()
 java.lang.String#replace(java.lang.CharSequence,java.lang.CharSequence):java.lang.String  -- calls the arguments' toString()
 java.lang.String#valueOf(java.lang.Object):java.lang.String  -- converts the argument with its toString()
+java.lang.StringBuilder#append(java.lang.Object):java.lang.StringBuilder  -- converts the argument with its toString()
 java.lang.Throwable#toString():java.lang.String
 java.math.BigDecimal#<init>(java.math.BigInteger)  -- reads a BigInteger, whose methods a subclass can override
 java.math.BigDecimal#<init>(java.math.BigInteger,int)  -- reads a BigInteger, whose methods a subclass can override
@@ -290,7 +298,9 @@ java.util.ArrayList#addAll(java.util.Collection):boolean
 java.util.ArrayList#get(int):java.lang.Object
 java.util.ArrayList#isEmpty():boolean
 java.util.ArrayList#size():int
+java.util.ArrayList#toArray():java.lang.Object[]
 java.util.Collection#iterator():java.util.Iterator
+java.util.Collection#size():int
 java.util.Collection#stream():java.util.stream.Stream
 java.util.Collections#reverse(java.util.List):void  -- calls the list's own methods
 java.util.Comparator#compare(java.lang.Object,java.lang.Object):int
@@ -319,6 +329,7 @@ java.util.List#get(int):java.lang.Object
 java.util.List#hashCode():int
 java.util.List#isEmpty():boolean
 java.util.List#iterator():java.util.Iterator
+java.util.List#remove(int):java.lang.Object
 java.util.List#size():int
 java.util.List#stream():java.util.stream.Stream
 java.util.List#toString():java.lang.String
@@ -358,6 +369,7 @@ java.util.Set#size():int
 java.util.Set#stream():java.util.stream.Stream
 java.util.Set#toString():java.lang.String
 java.util.TreeMap#<init>(java.util.Map)  -- iterates the argument's entries and orders the keys with their compareTo()
+java.util.TreeMap#put(java.lang.Object,java.lang.Object):java.lang.Object  -- orders the key with its compareTo()
 java.util.TreeSet#<init>(java.util.Collection)  -- iterates the argument and orders the elements with their compareTo()
 java.util.function.BiFunction#apply(java.lang.Object,java.lang.Object):java.lang.Object
 java.util.function.Function#apply(java.lang.Object):java.lang.Object

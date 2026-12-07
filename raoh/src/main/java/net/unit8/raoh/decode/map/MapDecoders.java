@@ -11,6 +11,7 @@ import net.unit8.raoh.Path;
 import net.unit8.raoh.Presence;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.decode.combinator.*;
+import net.unit8.raoh.internal.Text;
 
 import org.jspecify.annotations.Nullable;
 
@@ -137,7 +138,7 @@ public final class MapDecoders {
             }
             if (!(in instanceof Map<?, ?> rawMap)) {
                 return Result.fail(path, ErrorCodes.TYPE_MISMATCH, "expected object",
-                        Map.of("expected", "object", "actual", in.getClass().getSimpleName()));
+                        Map.of("expected", "object", "actual", Text.classNameOf(in)));
             }
             // Every key must be a String before the cast; the inner decoder never sees a bad key.
             var keyType = nonStringKeyType(rawMap);
@@ -153,14 +154,16 @@ public final class MapDecoders {
     /**
      * Names the type of the first key of {@code map} that is not a {@link String}, or returns
      * {@code null} if every key is one. Every key is checked: a map is a {@code Map<String, ?>} only if all of
-     * them are, and the first key says nothing about the rest.
+     * them are, and the first key says nothing about the rest. A {@code String} key that is not
+     * text is no member name either ({@link Text#notAName}), and never reaches a path.
      *
      * <p>{@code ObjectDecoders.map()} applies the same check at the same boundary.
      */
     private static @Nullable String nonStringKeyType(Map<?, ?> map) {
         for (var key : map.keySet()) {
-            if (!(key instanceof String)) {
-                return key == null ? "null" : key.getClass().getSimpleName();
+            var notAName = Text.notAName(key);
+            if (notAName != null) {
+                return notAName;
             }
         }
         return null;

@@ -1,6 +1,7 @@
 package net.unit8.raoh;
 
 import net.unit8.raoh.internal.IssueBearingMeta;
+import net.unit8.raoh.internal.MetaValues;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -122,13 +123,17 @@ final class IssueTree {
         return fold(issues, new Fold<Map<String, Object>, List<Map<String, Object>>>() {
             @Override
             public Map<String, Object> issue(Issue issue, List<Below<List<Map<String, Object>>>> below) {
-                Map<String, Object> meta = issue.meta();
+                // The metadata as plain JDK lists, sets and maps, so that whatever serializes it
+                // needs to know no class of Raoh's.
+                @SuppressWarnings("unchecked")
+                var plain = (Map<String, Object>) MetaValues.plain(issue.meta());
+                Map<String, Object> meta = plain;
                 if (!below.isEmpty()) {
-                    var plain = new LinkedHashMap<String, Object>(meta);
+                    var withBelow = new LinkedHashMap<String, Object>(plain);
                     for (Below<List<Map<String, Object>>> nested : below) {
-                        plain.put(nested.key(), nested.value().project(nested.made()));
+                        withBelow.put(nested.key(), nested.value().project(nested.made()));
                     }
-                    meta = Collections.unmodifiableMap(plain);
+                    meta = Collections.unmodifiableMap(withBelow);
                 }
                 var m = new LinkedHashMap<String, Object>();
                 m.put("path", issue.path().toJsonPointer());

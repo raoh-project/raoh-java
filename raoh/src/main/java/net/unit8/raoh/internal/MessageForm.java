@@ -1,0 +1,107 @@
+package net.unit8.raoh.internal;
+
+import net.unit8.raoh.Presence;
+import org.jspecify.annotations.Nullable;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * How a metadata value is written into a message.
+ *
+ * <p>A value of the model ({@link MetaValues}) is written as Java has always written it: a string
+ * as itself, a number, a {@code java.time} value, a {@link java.util.UUID} or a
+ * {@link java.net.URI} as its {@code toString}, which the JDK's own final class defines; a list or
+ * set as its elements between brackets, {@code [a, b]}; a map as {@code {key=value, ...}}; and a
+ * {@link Presence} and an {@link Optional} as their records write them. An enum constant is
+ * written by its name, which its class cannot change.
+ *
+ * <p>No other code of a value's class runs. A value that is not of the model, which only a
+ * metadata map a caller hands to {@code MessageResolver.interpolate} can hold, is written as its
+ * class's name between angle brackets ({@code <CustomerId>}), and a list, set or map met again
+ * inside itself as {@code <cycle>}.
+ *
+ * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
+ * may change or go in any release.
+ */
+public final class MessageForm {
+
+    private MessageForm() {}
+
+    /**
+     * The message form of {@code value}.
+     *
+     * @param value the value
+     * @return what a message writes for it
+     */
+    public static String of(@Nullable Object value) {
+        var out = new StringBuilder();
+        write(value, out, new ArrayList<>());
+        return out.toString();
+    }
+
+    private static void write(@Nullable Object value, StringBuilder out, List<Object> holders) {
+        if (value == null) {
+            out.append("null");
+        } else if (value instanceof String s) {
+            out.append(s);
+        } else if (value instanceof Enum<?> e) {
+            out.append(e.name());
+        } else if (MetaValues.isScalar(value)) {
+            out.append(value);
+        } else if (value instanceof Presence<?> presence) {
+            switch (presence) {
+                case Presence.Absent<?> _ -> out.append("Absent[]");
+                case Presence.PresentNull<?> _ -> out.append("PresentNull[]");
+                case Presence.Present<?> present -> {
+                    out.append("Present[value=");
+                    write(present.value(), out, holders);
+                    out.append(']');
+                }
+            }
+        } else if (value instanceof Optional<?> optional) {
+            if (optional.isEmpty()) {
+                out.append("Optional.empty");
+            } else {
+                out.append("Optional[");
+                write(optional.get(), out, holders);
+                out.append(']');
+            }
+        } else if (value instanceof Collection<?> || value instanceof Map<?, ?>) {
+            for (Object holder : holders) {
+                if (holder == value) {
+                    out.append("<cycle>");
+                    return;
+                }
+            }
+            holders.add(value);
+            if (value instanceof Map<?, ?> map) {
+                out.append('{');
+                String separator = "";
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    out.append(separator);
+                    write(entry.getKey(), out, holders);
+                    out.append('=');
+                    write(entry.getValue(), out, holders);
+                    separator = ", ";
+                }
+                out.append('}');
+            } else {
+                out.append('[');
+                String separator = "";
+                for (Object element : (Collection<?>) value) {
+                    out.append(separator);
+                    write(element, out, holders);
+                    separator = ", ";
+                }
+                out.append(']');
+            }
+            holders.remove(holders.size() - 1);
+        } else {
+            out.append('<').append(Text.classNameOf(value)).append('>');
+        }
+    }
+}

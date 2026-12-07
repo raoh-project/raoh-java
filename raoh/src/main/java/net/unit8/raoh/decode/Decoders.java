@@ -11,6 +11,7 @@ import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.internal.CandidateFailures;
 import net.unit8.raoh.internal.IssueProvenance;
+import net.unit8.raoh.internal.Text;
 
 import net.unit8.raoh.decode.combinator.*;
 
@@ -648,16 +649,33 @@ public final class Decoders {
     public static <I extends @Nullable Object, T> Decoder<I, T> strict(
             Decoder<I, T> dec, Set<String> knownFields, InputFields<I> inputFields) {
         // A copy, so changing the set passed in afterwards does not change which fields are known.
-        Set<String> known = new HashSet<>(knownFields);
+        Set<String> known = Text.requireEach(new HashSet<>(knownFields), "a known field");
         return (in, path) -> {
             // The names are read before dec runs: dec may be code of the caller's that changes a
             // mutable input, and strict checks the input it was given. Only reporting waits for dec.
-            List<String> names = new ArrayList<>(inputFields.fieldNames(in));
+            // They are read as objects: a Map whose type was erased can hold a key of any class.
+            List<?> names = new ArrayList<>(inputFields.fieldNames(in));
             var decResult = dec.decode(in, path);
+            // A name that is no member name of the input model is unknown, but has no path to be
+            // reported at: the input is then no object strict can check, which is said at its path.
+            for (Object name : names) {
+                var notAName = Text.notAName(name);
+                if (notAName != null) {
+                    var notAnObject = new Issues(List.of(Issue.of(path, ErrorCodes.TYPE_MISMATCH,
+                            MessageKeys.TYPE_MISMATCH_STRING_KEYS,
+                            "expected object with string keys, found " + notAName + " key",
+                            Map.of("expected", "object with string keys", "actual", notAName))));
+                    return switch (decResult) {
+                        case Ok<T> _ -> Result.err(notAnObject);
+                        case Err<T> err -> Result.err(err.issues().merge(notAnObject));
+                    };
+                }
+            }
             var reported = decResult instanceof Err<T> err ? unknownFieldsReported(err.issues()) : Set.<Path>of();
 
             var unknown = new ArrayList<Issue>();
-            for (var name : names) {
+            for (Object each : names) {
+                var name = (String) each;
                 var fieldPath = path.append(name);
                 if (!known.contains(name) && !reported.contains(fieldPath)) {
                     unknown.add(Issue.of(fieldPath, ErrorCodes.UNKNOWN_FIELD,
@@ -742,7 +760,7 @@ public final class Decoders {
         // Build lookup table and allowed-list once at decoder construction time.
         var lookup = new HashMap<String, E>();
         for (var c : cls.getEnumConstants()) {
-            var key = asciiLowerCase(c.name());
+            var key = asciiLowerCase(Text.require(c.name(), "an enum constant's name"));
             var previous = lookup.put(key, c);
             if (previous != null) {
                 throw new IllegalArgumentException("enum constants '" + previous.name() + "' and '"
@@ -807,8 +825,10 @@ public final class Decoders {
             String fieldName,
             Decoder<I, String> tagDec,
             Map<String, Decoder<I, ? extends T>> variants) {
+        Text.require(fieldName, "a discriminator field");
         // A copy, so changing the map passed in afterwards does not change the variants.
         Map<String, Decoder<I, ? extends T>> byTag = new HashMap<>(variants);
+        Text.requireEach(byTag.keySet(), "a variant tag");
         return (in, path) -> {
             var tag = tagDec.decode(in, path);
             return switch (tag) {
@@ -930,6 +950,7 @@ public final class Decoders {
      */
     public static <I extends @Nullable Object> Decoder<I, String> literal(
             String expected, Decoder<I, String> stringDec, @Nullable String message) {
+        Text.require(expected, "the expected string");
         return (in, path) -> {
             var r = stringDec.decode(in, path);
             return switch (r) {
