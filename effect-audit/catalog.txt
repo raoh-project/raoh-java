@@ -66,6 +66,7 @@ java.lang.Long#longValue():long
 java.lang.Long#parseLong(java.lang.String):long
 java.lang.Long#valueOf(long):java.lang.Long
 java.lang.MatchException#<init>(java.lang.String,java.lang.Throwable)  -- stores the cause; calls nothing on it
+java.lang.RuntimeException#<init>(java.lang.String)
 java.lang.RuntimeException#<init>(java.lang.String,java.lang.Throwable,boolean,boolean)  -- stores the message and cause; calls nothing on them
 java.lang.Math#max(int,int):int
 java.lang.Math#min(long,long):long

@@ -10,6 +10,23 @@ detailed from the current development cycle onward.
 
 ## [Unreleased]
 
+### Added
+
+- **A run stops at the 129th `lazy`.** A recursive decoder took one more frame of the call stack
+  for each level of nesting it read, so deep input, or a `lazy` that reaches itself without
+  reading any input, ended in a `StackOverflowError`. A run now counts the `lazy` decoders it is
+  inside along the chain of calls, and one that would enter the 129th throws
+  `EvaluationLimitExceededException` without calling that `lazy`'s supplier, with the limit and
+  the path of the `lazy`, as the Raoh Specification's `evaluation.md` fixes for every
+  implementation. The depth one field, element or candidate reaches is not carried to the next.
+  A stopped run is not an issue: `recover` does not replace it, `oneOf` does not try the next
+  candidate, and `combine` does not decode the next part. The count travels with the `Path` a
+  decoder is given, which ignores it in `equals`, `hashCode` and its JSON Pointer; an `Issue`
+  keeps its path without it. A decoder you write passes the path it was given to the decoders it
+  calls; one that calls `decode(input)` or starts from `Path.ROOT` starts a run of its own.
+  `Path.isRoot()` is new. `Path.ROOT` is no longer the only path with no segments, so tell the
+  root by `isRoot()` rather than by identity.
+
 ### Changed
 
 - **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys

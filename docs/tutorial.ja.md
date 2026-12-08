@@ -965,6 +965,8 @@ commentDec.decode(Map.of(
 // ==> Ok[Comment[body=top, replies=[Comment[body=reply1, ...], Comment[body=reply2, ...]]]]
 ```
 
+1回のデコードで入れ子になる `lazy` は 128 個までです。返信がそれより深く入れ子になっていると、スタックを溢れさせる代わりに `EvaluationLimitExceededException` でデコードが止まります。この例外は Issue ではないので、`recover` は代わりの値にせず、`oneOf` も別の候補を試しません。
+
 ---
 
 <!-- souther-section: error-handling -->
