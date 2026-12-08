@@ -891,19 +891,21 @@ public final class MetaValues {
             if (c != BY_PARTS) {
                 return c;
             }
-            var stack = new ArrayDeque<Parts>();
-            stack.push(new Parts(partsOf(a), partsOf(b)));
+            // The parts under way are held apart from the stack of those around them, which is
+            // made only when a part has parts of its own: most sets hold scalars or flat lists.
+            Parts top = new Parts(partsOf(a), partsOf(b));
+            @Nullable ArrayDeque<Parts> around = null;
             while (true) {
-                Parts top = stack.peek();
-                if (top == null) {
-                    return 0;
-                }
                 if (top.next == top.a.length || top.next == top.b.length) {
-                    stack.pop();
                     c = Integer.compare(top.a.length, top.b.length);
                     if (c != 0) {
                         return c;
                     }
+                    Parts outer = around == null ? null : around.poll();
+                    if (outer == null) {
+                        return 0;
+                    }
+                    top = outer;
                     continue;
                 }
                 @Nullable Object x = top.a[top.next];
@@ -911,7 +913,11 @@ public final class MetaValues {
                 top.next++;
                 c = alone(x, y);
                 if (c == BY_PARTS) {
-                    stack.push(new Parts(partsOf(x), partsOf(y)));
+                    if (around == null) {
+                        around = new ArrayDeque<>();
+                    }
+                    around.push(top);
+                    top = new Parts(partsOf(x), partsOf(y));
                 } else if (c != 0) {
                     return c;
                 }
@@ -936,7 +942,9 @@ public final class MetaValues {
                 return 0;
             }
             int kind = kindOf(a);
-            int other = kindOf(b);
+            // Two values of one class whose values are compared by its own order are of one kind;
+            // an Optional, by contrast, is of one kind empty and another present.
+            int other = kind < ENUM && a != null && b != null && a.getClass() == b.getClass() ? kind : kindOf(b);
             if (kind != other) {
                 return Integer.compare(kind, other);
             }

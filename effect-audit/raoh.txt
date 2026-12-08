@@ -288,8 +288,7 @@ net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Map$Entry#getV
 net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Set#iterator():java.util.Iterator
 net.unit8.raoh.internal.MetaValues$IssueMeta#size -> java.util.Map#size():int
 net.unit8.raoh.internal.MetaValues$Order#<clinit> -> java.util.Map#size():int
-net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#peek():java.lang.Object
-net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#pop():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#poll():java.lang.Object
 net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#push(java.lang.Object):void
 net.unit8.raoh.internal.MetaValues$Order#kindOf -> java.util.Map#get(java.lang.Object):java.lang.Object
 net.unit8.raoh.internal.MetaValues$Order#scalarKinds -> java.util.IdentityHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object

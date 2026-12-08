@@ -310,6 +310,7 @@ java.util.AbstractMap#equals(java.lang.Object):boolean  -- calls the values' equ
 java.util.AbstractSet#equals(java.lang.Object):boolean  -- calls the elements' hashCode() and equals()
 java.util.ArrayDeque#element():java.lang.Object
 java.util.ArrayDeque#peek():java.lang.Object
+java.util.ArrayDeque#poll():java.lang.Object
 java.util.ArrayDeque#pop():java.lang.Object
 java.util.ArrayDeque#push(java.lang.Object):void
 java.util.ArrayList#<init>(java.util.Collection)  -- calls the argument's toArray()
