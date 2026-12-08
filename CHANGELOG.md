@@ -36,9 +36,22 @@ detailed from the current development cycle onward.
   of a set are told apart by an order of Raoh's own, under which values are the same exactly when
   `equals` says they are equal, and the equality and hash code of an issue's metadata are worked
   out the same way, so metadata nested 1000 deep is made, compared and serialized on a thread with
-  a small stack. `Presence.Present#hashCode` is now specified: the hash code of its value, as
-  `Optional`'s is. `Issues.toJsonList()` writes the metadata in JDK lists and maps, and a set as
-  the list of its elements in its order.
+  a small stack. The candidates of a `one_of_failed` are a list there as they are to `equals`:
+  they equal a list, held by an issue or not, of the maps they read as, so equality between them,
+  a JDK list and an issue's copy of that list stays transitive, and their hash code is that
+  list's. Issues whose candidates nest 1000 deep are compared and hashed on a small stack too.
+  `Presence.Present#hashCode` is now specified: the hash code of its value, as `Optional`'s is.
+- **Breaking: `Issues.toJsonList()` writes a set in an issue's metadata as a list** of its
+  elements in its order, as it writes a list; it was a JDK set. JSON has no sets, and the
+  metadata is written in JDK lists and maps only.
+- **The values `oneOf`, `enumOf` and `discriminate` allow are listed in an issue as far as it can
+  hold them.** The decoder compares with every value it allows, however many; the `allowed` list
+  of its issue holds at most 100,000 values, and past 99,999 values it keeps the first 99,998 in
+  their order and ends with `and N more`. This is Raoh Java's own: the Raoh Specification's
+  `allowed` lists every value. The list is made once, when the decoder is made, and each issue
+  holds it without copying it. The default message is written from that list as
+  `MessageResolver.DEFAULT` writes it, so `issue.message()` and the message resolved later are
+  the same however many values there are.
 - **A message writes a metadata value as Raoh defines, and never by the `toString` of a class of
   the program's.** `MessageResolver.interpolate` and `MessageResolver.DEFAULT` write a value of
   the model as before (`[a, b]`, `{k=v}`, an enum constant by its name), any other value as its

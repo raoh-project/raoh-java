@@ -11,6 +11,8 @@ import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.internal.CandidateFailures;
 import net.unit8.raoh.internal.IssueProvenance;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 import net.unit8.raoh.internal.Text;
 
 import net.unit8.raoh.decode.combinator.*;
@@ -767,7 +769,7 @@ public final class Decoders {
                         + " are equal under ASCII case-insensitive matching");
             }
         }
-        var allowed = CodePointOrder.sorted(lookup.keySet());
+        var allowed = MetaValues.configured(CodePointOrder.sorted(lookup.keySet()));
         return (in, path) -> {
             var r = stringDec.decode(in, path);
             return switch (r) {
@@ -828,6 +830,8 @@ public final class Decoders {
         // A copy, so changing the map passed in afterwards does not change the variants.
         Map<String, Decoder<I, ? extends T>> byTag = new HashMap<>(variants);
         Text.requireEach(byTag.keySet(), "a variant tag");
+        var allowed = MetaValues.configured(CodePointOrder.sorted(byTag.keySet()));
+        var unknownTag = "must be one of " + MessageForm.of(allowed);
         return (in, path) -> {
             var tag = tagDec.decode(in, path);
             return switch (tag) {
@@ -835,10 +839,8 @@ public final class Decoders {
                 case Ok<String> ok -> {
                     var dec = byTag.get(ok.value());
                     if (dec == null) {
-                        var allowed = CodePointOrder.sorted(byTag.keySet());
                         yield Result.fail(path.append(fieldName),
-                                ErrorCodes.NOT_ALLOWED, "must be one of " + allowed,
-                                Map.of("allowed", allowed));
+                                ErrorCodes.NOT_ALLOWED, unknownTag, Map.of("allowed", allowed));
                     }
                     @SuppressWarnings("unchecked")
                     var result = (Result<T>) dec.decode(in, path);

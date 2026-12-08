@@ -1,6 +1,8 @@
 package net.unit8.raoh.decode.builtin;
 
 import net.unit8.raoh.decode.Decoder;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Path;
@@ -264,11 +266,11 @@ public final class LongDecoder<I extends @Nullable Object> implements Decoder<I,
         if (allowedSet.size() != values.size()) {
             throw new IllegalArgumentException("the allowed values must be distinct: " + values);
         }
-        var sortedAllowed = List.copyOf(new TreeSet<>(allowedSet));
-        var defaultMessage = String.format(Locale.ROOT, "must be one of %s", sortedAllowed);
+        var shown = MetaValues.configured(List.copyOf(new TreeSet<>(allowedSet)));
+        var defaultMessage = "must be one of " + MessageForm.of(shown);
         return chain((value, path) -> {
             if (!allowedSet.contains(value)) {
-                var meta = Map.<String, Object>of("allowed", sortedAllowed, "actual", value);
+                var meta = Map.<String, Object>of("allowed", shown, "actual", value);
                 return Result.failWith(path, ErrorCodes.NOT_ALLOWED, message, defaultMessage, meta);
             }
             return Result.ok(value);

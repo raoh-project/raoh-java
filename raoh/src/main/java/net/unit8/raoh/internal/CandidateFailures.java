@@ -20,8 +20,11 @@ import java.util.RandomAccess;
  * {@code one_of_failed} issue reaches the candidates' issues too.
  *
  * <p>Equality is the list's: two values are equal when they read as equal lists, and a value
- * equals a plain list with the same maps. What the maps do not show, such as a nested issue's
- * message key or whether its message is custom, takes no part in it.
+ * equals a plain list with the same maps, or a list of metadata Raoh holds with the same maps.
+ * What the maps do not show, such as a nested issue's message key or whether its message is
+ * custom, takes no part in it. Comparing it with a value Raoh holds, and working out its hash
+ * code, walk what it reads as with a stack of their own, so the depth of the issues below never
+ * reaches the call stack.
  *
  * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
  * may change or go in any release.
@@ -40,6 +43,9 @@ public final class CandidateFailures extends AbstractList<Map<String, Object>>
 
     /** The list as read, built the first time it is read. */
     private @Nullable List<Map<String, Object>> projected;
+
+    /** The hash code, worked out the first time it is asked for. */
+    private @Nullable Integer hash;
 
     /**
      * Creates the metadata.
@@ -108,6 +114,21 @@ public final class CandidateFailures extends AbstractList<Map<String, Object>>
     @Override
     public int size() {
         return given.size();
+    }
+
+    @Override
+    public boolean equals(@Nullable Object o) {
+        return o != null && MetaValues.Order.held(o) ? MetaValues.Order.same(this, o) : super.equals(o);
+    }
+
+    @Override
+    public int hashCode() {
+        Integer h = hash;
+        if (h == null) {
+            h = MetaValues.Order.hashOfParts(this);
+            hash = h;
+        }
+        return h;
     }
 
     @Override

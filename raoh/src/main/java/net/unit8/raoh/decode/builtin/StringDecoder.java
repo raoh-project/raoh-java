@@ -9,6 +9,7 @@ import net.unit8.notation199x.pattern.PatternRead;
 import net.unit8.notation199x.pattern.StringPattern;
 import net.unit8.raoh.decode.Decoder;
 import net.unit8.raoh.internal.DecimalConversion;
+import net.unit8.raoh.internal.MessageForm;
 import net.unit8.raoh.internal.MetaValues;
 import net.unit8.raoh.internal.Text;
 import net.unit8.raoh.CodePointOrder;
@@ -263,13 +264,13 @@ public final class StringDecoder<I extends @Nullable Object> implements Decoder<
         if (allowedSet.size() != values.size()) {
             throw new IllegalArgumentException("the allowed values must be distinct: " + values);
         }
-        var sortedAllowed = CodePointOrder.sorted(allowedSet);
-        var defaultMessage = String.format(Locale.ROOT, "must be one of %s", sortedAllowed);
+        var shown = MetaValues.configured(CodePointOrder.sorted(allowedSet));
+        var defaultMessage = "must be one of " + MessageForm.of(shown);
         return chain((value, path) -> {
             if (!allowedSet.contains(value)) {
                 // The decoder below this one may be any decoder of strings, so the string is
                 // described: one that is no text is named, not echoed.
-                var meta = Map.<String, Object>of("allowed", sortedAllowed,
+                var meta = Map.<String, Object>of("allowed", shown,
                         "actual", Objects.requireNonNull(MetaValues.describe(value)));
                 return Result.failWith(path, ErrorCodes.NOT_ALLOWED, message, defaultMessage, meta);
             }

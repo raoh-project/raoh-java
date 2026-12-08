@@ -5,6 +5,7 @@ import net.unit8.raoh.decode.Decoders;
 import net.unit8.raoh.decode.builtin.DecimalDecoder;
 import net.unit8.raoh.decode.builtin.TemporalDecoder;
 import net.unit8.raoh.decode.map.MapDecoders;
+import net.unit8.raoh.internal.CandidateFailures;
 import net.unit8.raoh.internal.MetaValues;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -23,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.IntStream;
 
 import static net.unit8.raoh.decode.ObjectDecoders.date;
 import static net.unit8.raoh.decode.ObjectDecoders.decimal;
@@ -257,6 +259,67 @@ class DiagnosticTextTest {
                 }
                 assertEquals(a.equals(b), refused, () -> "a set of " + a + " and " + b);
             }
+        }
+    }
+
+    @Test
+    void theIssuesOfCandidatesEqualTheListTheyReadAsWhoeverHoldsIt() {
+        var failed = only(Decoders.oneOf(string(), decimal()).decode(true, Path.ROOT));
+        var candidates = (List<?>) failed.meta().get("candidates");
+        // The issues themselves, a JDK list of what they read as, and Raoh's copy of that list.
+        Map<String, Object> issues = Issue.of(Path.ROOT, "c", "m", Map.of("candidates", candidates)).meta();
+        Map<String, Object> jdk = Map.of("candidates", new ArrayList<>(candidates));
+        Map<String, Object> copied = Issue.of(Path.ROOT, "c", "m", jdk).meta();
+        for (var x : List.of(issues, jdk, copied)) {
+            for (var y : List.of(issues, jdk, copied)) {
+                assertEquals(x, y);
+                assertEquals(x.hashCode(), y.hashCode());
+            }
+        }
+    }
+
+    @Test
+    void issuesOfCandidatesNestedDeepAreComparedAndHashedOffTheCallStack() throws InterruptedException {
+        var failure = new Throwable[1];
+        var thread = new Thread(null, () -> {
+            try {
+                Issue a = Issue.of(Path.ROOT, "c", "m");
+                Issue b = Issue.of(Path.ROOT, "c", "m");
+                for (int i = 0; i < 1000; i++) {
+                    a = Issue.of(Path.ROOT, "one_of_failed", "m",
+                            Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(a))))));
+                    b = Issue.of(Path.ROOT, "one_of_failed", "m",
+                            Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(b))))));
+                }
+                assertEquals(a.hashCode(), b.hashCode());
+                assertEquals(a, b);
+            } catch (Throwable t) {
+                failure[0] = t;
+            }
+        }, "small stack", 128 * 1024);
+        thread.start();
+        thread.join();
+        if (failure[0] != null) {
+            throw new AssertionError(failure[0]);
+        }
+    }
+
+    @Test
+    void aDecoderAllowingMoreValuesThanAnIssueHoldsFailsWithAnIssueThatSaysAsMuchAsFits() {
+        var allowed = IntStream.range(0, 100_000).mapToObj(Integer::toString).toList();
+        var notAllowed = only(string().oneOf(allowed, null).decode("x", Path.ROOT));
+        var variants = new HashMap<String, Decoder<Object, ? extends String>>();
+        for (String tag : allowed) {
+            variants.put(tag, string());
+        }
+        Decoder<Object, String> byTag = Decoders.discriminate("type", string(), variants);
+        var unknownTag = only(byTag.decode("x", Path.ROOT));
+        for (Issue issue : List.of(notAllowed, unknownTag)) {
+            List<?> said = (List<?>) issue.meta().get("allowed");
+            assertEquals(99_999, said.size());
+            assertEquals("and 2 more", said.getLast());
+            // Made with the issue or resolved later, the message is the same.
+            assertEquals(issue.message(), issue.resolve(MessageResolver.DEFAULT).message());
         }
     }
 

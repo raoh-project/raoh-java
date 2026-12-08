@@ -359,6 +359,7 @@ java.util.List#iterator():java.util.Iterator
 java.util.List#remove(int):java.lang.Object
 java.util.List#size():int
 java.util.List#stream():java.util.stream.Stream
+java.util.List#toArray():java.lang.Object[]
 java.util.List#toString():java.lang.String
 java.util.Map#containsKey(java.lang.Object):boolean
 java.util.Map#entrySet():java.util.Set

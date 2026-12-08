@@ -191,6 +191,23 @@ public final class MetaValues {
     }
 
     /**
+     * Values a decoder is configured with, such as the values {@code oneOf} allows, as the issues
+     * it makes hold them. Made once, when the decoder is made: each issue then holds this very
+     * list, and neither copies nor reads it again.
+     *
+     * <p>The values are kept as they are where they are values of the model. A list of more than
+     * {@value #SIZE} values could be held by no issue, so past as many values as fit it ends with
+     * words that say how many more there are, as {@link Each#all()} does; the decoder still
+     * compares with all of them.
+     *
+     * @param values the values
+     * @return the list an issue holds
+     */
+    public static List<@Nullable Object> configured(List<?> values) {
+        return describeEach(values).all();
+    }
+
+    /**
      * Each of {@code values}, described as {@link #describe(Object)} describes a value, for an
      * issue that lists them, or some of them, in lists of at most {@value #SIZE} values.
      *
@@ -812,11 +829,16 @@ public final class MetaValues {
      * scale, a {@link Period} by its years, months and days), and a list, set, map, Presence or
      * Optional by its parts in turn, a set's in the order of this order and a map's by key.
      *
+     * <p>A kind is what Java's equality says it is, not a class: every {@link List} is of one kind,
+     * every {@link Map} of another. So the issues a {@code one_of_failed} lists, which read as a
+     * list, are a list here, whose parts are the maps it reads as, and are the same as a list of
+     * those maps, held or not.
+     *
      * <p>It walks with a stack of its own, and calls no {@code equals}, {@code hashCode} or
      * {@code compareTo} of a list, set, map, Presence or Optional; a set's parts are in order from
-     * when the set was made, so comparing two sets sorts nothing. The issues a
-     * {@code one_of_failed} lists are only told equal or not, by their own equality: no set holds
-     * them.
+     * when the set was made, so comparing two sets sorts nothing. The lists and maps it meets that
+     * no copy made are the JDK's, which the issues of a {@code one_of_failed} read as; none is a
+     * set.
      */
     static final class Order {
         private Order() {}
@@ -834,7 +856,6 @@ public final class MetaValues {
         private static final int LIST = ENUM + 6;
         private static final int SET = ENUM + 7;
         private static final int MAP = ENUM + 8;
-        private static final int ISSUES = ENUM + 9;
 
         /** What {@link #alone} gives where the two values are compared by their parts. */
         private static final int BY_PARTS = 2;
@@ -862,21 +883,26 @@ public final class MetaValues {
         }
 
         /**
-         * Whether two values a copy holds are equal.
+         * Whether {@code value} is a list, set or map whose equality and hash code are this
+         * order's: one a copy made, or the issues of a {@code one_of_failed}.
          *
-         * @param a a list, set or map a copy holds
+         * @param value a value
+         * @return whether it is
+         */
+        static boolean held(@Nullable Object value) {
+            return value instanceof Measured || value instanceof CandidateFailures;
+        }
+
+        /**
+         * Whether two values {@link #held} says are held are equal. Each keeps its hash code, so
+         * two that differ there are told apart without a walk.
+         *
+         * @param a a held list, set or map
          * @param b another
          * @return whether they are equal
          */
-        static boolean same(Measured a, Measured b) {
-            if (a == b) {
-                return true;
-            }
-            // The hash code of issues is their projection's: worked out only when asked for.
-            if (!a.holdsIssues() && !b.holdsIssues() && a.hashCode() != b.hashCode()) {
-                return false;
-            }
-            return compare(a, b) == 0;
+        static boolean same(Object a, Object b) {
+            return a == b || a.hashCode() == b.hashCode() && compare(a, b) == 0;
         }
 
         /**
@@ -959,9 +985,6 @@ public final class MetaValues {
             if (kind == ABSENT || kind == PRESENT_NULL || kind == EMPTY) {
                 return 0;
             }
-            if (kind == ISSUES) {
-                return x.equals(y) ? 0 : 1;
-            }
             return BY_PARTS;
         }
 
@@ -979,10 +1002,9 @@ public final class MetaValues {
                 case Presence.PresentNull<?> _ -> PRESENT_NULL;
                 case Presence.Present<?> _ -> PRESENT;
                 case Optional<?> optional -> optional.isEmpty() ? EMPTY : OPTIONAL;
-                case OwnedList _ -> LIST;
                 case OwnedSet _ -> SET;
-                case OwnedMap _, IssueMeta _ -> MAP;
-                case IssueBearingMeta _ -> ISSUES;
+                case List<?> _ -> LIST;
+                case Map<?, ?> _ -> MAP;
                 default -> throw new IllegalStateException(
                         "no value a copy holds: " + Text.classNameOf(value));
             };
@@ -1022,15 +1044,14 @@ public final class MetaValues {
                 case Presence.Present<?> present -> new @Nullable Object[] {present.value()};
                 case Optional<?> optional -> new @Nullable Object[] {optional.get()};
                 case Measured measured -> measured.ordered();
+                case List<?> list -> list.toArray();
+                case Map<?, ?> map -> byKey(map);
                 case null, default -> throw new IllegalStateException("no parts");
             };
         }
 
-        /**
-         * The hash code of a value a copy holds, as its own {@code hashCode} gives it, worked out
-         * without a call that walks it: a Presence or Optional takes its value's.
-         */
-        static int hashOf(@Nullable Object value) {
+        /** A Presence's or Optional's value, and its value's, as far as they go. */
+        private static @Nullable Object unwrapped(@Nullable Object value) {
             @Nullable Object at = value;
             while (true) {
                 if (at instanceof Presence.Present<?> present) {
@@ -1038,8 +1059,95 @@ public final class MetaValues {
                 } else if (at instanceof Optional<?> optional && !optional.isEmpty()) {
                     at = optional.get();
                 } else {
-                    return at == null ? 0 : at.hashCode();
+                    return at;
                 }
+            }
+        }
+
+        /** Whether the hash code of a value is worked out here, not kept by the value. */
+        private static boolean walked(@Nullable Object value) {
+            return (value instanceof List<?> || value instanceof Map<?, ?>) && !held(value);
+        }
+
+        /**
+         * The hash code of a value a copy holds, as its own {@code hashCode} gives it, worked out
+         * without a call that walks it: a Presence or Optional takes its value's, a held list,
+         * set or map gives the one it keeps, and a JDK list or map the issues of a
+         * {@code one_of_failed} read as is walked with a stack of its own.
+         *
+         * @param value the value
+         * @return its hash code
+         */
+        static int hashOf(@Nullable Object value) {
+            @Nullable Object at = unwrapped(value);
+            if (walked(at)) {
+                return hashOfParts(Objects.requireNonNull(at));
+            }
+            return at == null ? 0 : at.hashCode();
+        }
+
+        /**
+         * The hash code a list or map has by its parts, as {@link List#hashCode()} and
+         * {@link Map#hashCode()} define it, worked out with a stack of its own.
+         *
+         * @param container a list or map
+         * @return its hash code
+         */
+        static int hashOfParts(Object container) {
+            var top = new Hashing(container);
+            @Nullable ArrayDeque<Hashing> around = null;
+            while (true) {
+                if (top.next == top.parts.length) {
+                    int made = top.hash;
+                    Hashing outer = around == null ? null : around.poll();
+                    if (outer == null) {
+                        return made;
+                    }
+                    top = outer;
+                    top.fold(made);
+                    continue;
+                }
+                @Nullable Object part = top.take();
+                @Nullable Object at = unwrapped(part);
+                if (walked(at)) {
+                    if (around == null) {
+                        around = new ArrayDeque<>();
+                    }
+                    around.push(top);
+                    top = new Hashing(Objects.requireNonNull(at));
+                } else {
+                    top.fold(at == null ? 0 : at.hashCode());
+                }
+            }
+        }
+
+        /** A list or map whose hash code is being worked out, and how far. */
+        private static final class Hashing {
+            final boolean map;
+            final @Nullable Object[] parts;
+            int next;
+            int hash;
+            /** The hash code of the key whose value is under way, in a map. */
+            int key;
+
+            Hashing(Object container) {
+                this.map = container instanceof Map<?, ?>;
+                this.parts = map ? byKey((Map<?, ?>) container) : ((List<?>) container).toArray();
+                this.hash = map ? 0 : 1;
+            }
+
+            /** The next part whose hash code to fold in: an element, or a map's next value. */
+            @Nullable Object take() {
+                if (map) {
+                    key = Objects.hashCode(parts[next]);
+                    next += 2;
+                    return parts[next - 1];
+                }
+                return parts[next++];
+            }
+
+            void fold(int part) {
+                hash = map ? hash + (key ^ part) : 31 * hash + part;
             }
         }
     }
@@ -1064,8 +1172,8 @@ public final class MetaValues {
         @Nullable Object[] ordered();
     }
 
-    /** A map's keys and values in turn, by key. */
-    private static @Nullable Object[] byKey(Map<String, ? extends @Nullable Object> entries) {
+    /** A map's keys and values in turn, by key: a map of metadata, whose keys are Strings. */
+    private static @Nullable Object[] byKey(Map<?, ? extends @Nullable Object> entries) {
         var keys = entries.keySet().toArray(new String[0]);
         Arrays.sort(keys);
         @Nullable Object[] out = new @Nullable Object[keys.length * 2];
@@ -1121,7 +1229,7 @@ public final class MetaValues {
 
         @Override
         public boolean equals(@Nullable Object o) {
-            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+            return o != null && Order.held(o) ? Order.same(this, o) : super.equals(o);
         }
 
         @Override
@@ -1186,7 +1294,7 @@ public final class MetaValues {
 
         @Override
         public boolean equals(@Nullable Object o) {
-            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+            return o != null && Order.held(o) ? Order.same(this, o) : super.equals(o);
         }
 
         @Override
@@ -1251,7 +1359,7 @@ public final class MetaValues {
 
         @Override
         public boolean equals(@Nullable Object o) {
-            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+            return o != null && Order.held(o) ? Order.same(this, o) : super.equals(o);
         }
 
         @Override
@@ -1291,9 +1399,7 @@ public final class MetaValues {
         private int hashOfEntries() {
             int h = 0;
             for (Map.Entry<String, Object> entry : entries.entrySet()) {
-                Object value = entry.getValue();
-                h += entry.getKey().hashCode()
-                        ^ (value instanceof IssueBearingMeta ? value.hashCode() : Order.hashOf(value));
+                h += entry.getKey().hashCode() ^ Order.hashOf(entry.getValue());
             }
             return h;
         }
@@ -1353,7 +1459,7 @@ public final class MetaValues {
 
         @Override
         public boolean equals(@Nullable Object o) {
-            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+            return o != null && Order.held(o) ? Order.same(this, o) : super.equals(o);
         }
 
         @Override
