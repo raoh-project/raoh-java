@@ -15,7 +15,9 @@ detailed from the current development cycle onward.
 - **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
   and every string in its metadata must be text, a sequence of Unicode scalar values; a Java
   string can hold half a surrogate pair, and such a string is refused with an
-  `IllegalArgumentException` when the issue is made. Its metadata holds values of the Raoh
+  `IllegalArgumentException` when the issue is made. So is a `URI` whose text, or an enum
+  constant whose name, holds one, which the JDK does not refuse either; described, such a value
+  is `URI with an unpaired surrogate`, and a message writes the same words for it. Its metadata holds values of the Raoh
   Specification's value model alone: `null`, strings, booleans, the boxed numbers, `BigInteger`
   and `BigDecimal` of exactly those classes, the `java.time` values, `UUID`, `URI`, enum
   constants, `Presence` and `Optional` values of these, lists, sets and maps of these, and the
@@ -40,6 +42,9 @@ detailed from the current development cycle onward.
   they equal a list, held by an issue or not, of the maps they read as, so equality between them,
   a JDK list and an issue's copy of that list stays transitive, and their hash code is that
   list's. Issues whose candidates nest 1000 deep are compared and hashed on a small stack too.
+  No list or map the candidates read as can be changed, at any depth; the issue maps inside them
+  could be. `Issues.toJsonList()` still makes each map of its list for the call, for the caller
+  to change, such as to remove `meta`, and everything below those maps cannot be changed.
   `Presence.Present#hashCode` is now specified: the hash code of its value, as `Optional`'s is.
 - **Breaking: `Issues.toJsonList()` writes a set in an issue's metadata as a list** of its
   elements in its order, as it writes a list; it was a JDK set. JSON has no sets, and the

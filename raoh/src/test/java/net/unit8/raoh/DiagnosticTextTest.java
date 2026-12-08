@@ -7,6 +7,7 @@ import net.unit8.raoh.decode.builtin.TemporalDecoder;
 import net.unit8.raoh.decode.map.MapDecoders;
 import net.unit8.raoh.internal.CandidateFailures;
 import net.unit8.raoh.internal.MetaValues;
+import net.unit8.raoh.internal.Text;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
@@ -84,6 +85,18 @@ class DiagnosticTextTest {
                 () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", Map.of("\uDC00", 1))));
         assertThrows(IllegalArgumentException.class,
                 () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", List.of(Map.of("x", List.of("\uD800"))))));
+    }
+
+    @Test
+    void aUriIsHeldOnlyWhereItsTextIsText() {
+        // The JDK takes half a surrogate pair in a URI, and a whole pair.
+        URI half = URI.create("http://a/\uD800");
+        URI whole = URI.create("http://a/😀");
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", half)));
+        assertEquals(whole, Issue.of(Path.ROOT, "c", "m", Map.of("k", whole)).meta().get("k"));
+        assertEquals("URI with an unpaired surrogate", MetaValues.describe(half));
+        assertEquals("URI with an unpaired surrogate", MessageResolver.interpolate("{k}", Map.of("k", half)));
+        assertEquals(Text.NOT_TEXT, MessageResolver.interpolate("{k}", Map.of("k", "\uD800")));
     }
 
     @Test
@@ -276,6 +289,33 @@ class DiagnosticTextTest {
                 assertEquals(x.hashCode(), y.hashCode());
             }
         }
+    }
+
+    @Test
+    void whatTheIssuesOfCandidatesReadAsCannotBeChangedAtAnyDepth() {
+        // The first candidate fails with candidates of its own.
+        var failed = only(Decoders.oneOf(Decoders.oneOf(string(), decimal()), decimal()).decode(true, Path.ROOT));
+        var candidates = (List<?>) failed.meta().get("candidates");
+        int before = candidates.hashCode();
+        var issue = issueOf(candidates);
+        var nested = issueOf((List<?>) ((Map<?, ?>) issue.get("meta")).get("candidates"));
+        for (Map<String, Object> each : List.of(issue, nested)) {
+            assertThrows(UnsupportedOperationException.class, () -> each.put("message", "changed"));
+        }
+        assertEquals(before, new ArrayList<>(candidates).hashCode());
+
+        // What toJsonList gives is the caller's at the top, to take meta out, and no deeper.
+        var serialized = new Issues(List.of(failed)).toJsonList().getFirst();
+        var meta = serialized.remove("meta");
+        assertThrows(UnsupportedOperationException.class,
+                () -> issueOf((List<?>) ((Map<?, ?>) meta).get("candidates")).put("message", "changed"));
+    }
+
+    /** The first issue of the first candidate, as the candidates read. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> issueOf(List<?> candidates) {
+        var issues = (List<?>) ((Map<?, ?>) candidates.getFirst()).get("issues");
+        return (Map<String, Object>) issues.getFirst();
     }
 
     @Test

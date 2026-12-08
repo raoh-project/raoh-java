@@ -17,7 +17,10 @@ import java.util.Optional;
  * {@link java.net.URI} as its {@code toString}, which the JDK's own final class defines; a list or
  * set as its elements between brackets, {@code [a, b]}; a map as {@code {key=value, ...}}; and a
  * {@link Presence} and an {@link Optional} as their records write them. An enum constant is
- * written by its name, which its class cannot change.
+ * written by its name, which its class cannot change. A string, {@code URI} or enum name that
+ * holds half a surrogate pair, which only a map a caller hands to
+ * {@code MessageResolver.interpolate} can hold, is written as the words that name it
+ * ({@code String with an unpaired surrogate}), so a message is always text.
  *
  * <p>No other code of a value's class runs. A value that is not of the model, which only a
  * metadata map a caller hands to {@code MessageResolver.interpolate} can hold, is written as its
@@ -70,12 +73,8 @@ public final class MessageForm {
             left--;
             if (value == null) {
                 out.append("null");
-            } else if (value instanceof String s) {
-                out.append(s);
-            } else if (value instanceof Enum<?> e) {
-                out.append(e.name());
-            } else if (MetaValues.isScalar(value)) {
-                out.append(value);
+            } else if (value instanceof String || MetaValues.isScalar(value)) {
+                out.append(MetaValues.textOf(value));
             } else if (value instanceof Presence<?> presence) {
                 switch (presence) {
                     case Presence.Absent<?> _ -> out.append("Absent[]");

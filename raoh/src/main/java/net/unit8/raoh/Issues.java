@@ -1,6 +1,7 @@
 package net.unit8.raoh;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -174,6 +175,10 @@ public record Issues(List<Issue> asList) {
      * issue's {@code candidates}, has them written the same way inside its {@code meta}, so the
      * result is made of lists, maps and scalars only, however deep the issues go.
      *
+     * <p>Each map of the list is made for this call, and the caller may change it, such as to
+     * remove {@code meta}. The list, and everything a map holds, cannot be changed: the
+     * {@code meta} and the issues it holds are the issue's.
+     *
      * <p><strong>Security note:</strong> The {@code meta} map may contain raw user-supplied
      * values (e.g., {@code "actual"} from type-mismatch or literal errors). Filter or omit
      * {@code meta} before returning this list in an HTTP response to avoid unintentional
@@ -182,7 +187,12 @@ public record Issues(List<Issue> asList) {
      * @return a list of issue maps
      */
     public List<Map<String, Object>> toJsonList() {
-        return IssueTree.project(this);
+        List<Map<String, Object>> held = IssueTree.project(this);
+        var each = new ArrayList<Map<String, Object>>(held.size());
+        for (Map<String, Object> issue : held) {
+            each.add(new LinkedHashMap<>(issue));
+        }
+        return Collections.unmodifiableList(each);
     }
 
     /**

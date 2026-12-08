@@ -45,8 +45,8 @@ import java.util.concurrent.atomic.AtomicLong;
  * {@code null}; a {@link String} that is text ({@link Text}); a {@link Boolean}; an
  * {@link Integer}, {@link Long}, {@link Short}, {@link Byte}, {@link Double} or {@link Float}; a
  * {@link BigInteger} or {@link BigDecimal} of exactly that class; the values of {@code java.time}
- * a decoder gives or a bound names, a {@link UUID} and a {@link URI}; an enum constant, written by
- * its name; a {@link Presence} and an {@link Optional} of such a value; lists, sets and maps of
+ * a decoder gives or a bound names, a {@link UUID} and a {@link URI} whose text is text; an enum
+ * constant whose name is text, written by its name; a {@link Presence} and an {@link Optional} of such a value; lists, sets and maps of
  * these, a map's keys being text; and the issues a {@code one_of_failed} lists. Nothing else is,
  * and in particular no object whose meaning or text is its class's own code: what Raoh writes of
  * a value, in a message or as JSON, is Raoh's to say.
@@ -125,6 +125,47 @@ public final class MetaValues {
      */
     public static boolean isScalar(Object value) {
         return SCALARS.contains(value.getClass()) || value instanceof Enum<?>;
+    }
+
+    /**
+     * The text a value of the model that holds no other says, where its class does not keep that
+     * text to Unicode scalar values: a String itself, a {@link URI} and an enum constant's name,
+     * none of which the JDK refuses half a surrogate pair in. {@code null} for any other value: the
+     * text of every other class {@link #isScalar} matches is ASCII.
+     */
+    private static @Nullable String textItSays(Object value) {
+        return switch (value) {
+            case String s -> s;
+            case URI uri -> uri.toString();
+            case Enum<?> e -> e.name();
+            default -> null;
+        };
+    }
+
+    /**
+     * What a message writes for a String or a value {@link #isScalar} matches: a String itself,
+     * an enum constant its name, any other value its class's {@code toString}; and, where that
+     * would hold half a surrogate pair, words that name the value instead, as
+     * {@link #describe(Object)} does.
+     *
+     * @param value the value
+     * @return what a message writes for it
+     */
+    public static String textOf(Object value) {
+        @Nullable String text = textItSays(value);
+        if (text == null) {
+            return value.toString();
+        }
+        return Text.is(text) ? text : notText(value);
+    }
+
+    /** What names a String, URI or enum constant whose text holds half a surrogate pair. */
+    private static String notText(Object value) {
+        if (value instanceof String) {
+            return Text.NOT_TEXT;
+        }
+        Class<?> type = value instanceof Enum<?> e ? e.getDeclaringClass() : value.getClass();
+        return Text.nameOf(type) + " with an unpaired surrogate";
     }
 
     /**
@@ -672,14 +713,15 @@ public final class MetaValues {
                 spend(1, where);
                 return null;
             }
-            if (value instanceof String s) {
+            @Nullable String text = textItSays(value);
+            if (text != null && !Text.is(text)) {
                 if (!describing) {
-                    Text.require(s, where.toString());
+                    Text.require(text, where.toString());
                 }
                 spend(1, where);
-                return Text.is(s) ? s : Text.NOT_TEXT;
+                return notText(value);
             }
-            if (isScalar(value)) {
+            if (text != null || isScalar(value)) {
                 spend(1, where);
                 return value;
             }

@@ -86,6 +86,12 @@ net.unit8.raoh.IssueTree#holdsIssues -> java.util.Iterator#next():java.lang.Obje
 net.unit8.raoh.IssueTree#holdsIssues -> java.util.Map#values():java.util.Collection
 net.unit8.raoh.IssueTree#map -> java.util.List#get(int):java.lang.Object
 net.unit8.raoh.IssueTree#map -> java.util.List#isEmpty():boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.Issues#toJsonList -> java.util.LinkedHashMap#<init>(java.util.Map)
+net.unit8.raoh.Issues#toJsonList -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.Issues#toJsonList -> java.util.List#size():int
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#hasNext():boolean
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.IssueTree#project -> java.util.LinkedHashMap#<init>(java.util.Map)
@@ -471,7 +477,7 @@ net.unit8.raoh.encode.PropertyEncoder#ofOptional -> java.util.function.Function#
 net.unit8.raoh.encode.PropertyEncoder#ofPresence -> java.util.function.Function#apply(java.lang.Object):java.lang.Object
 
 [writes a value of the value model into a message; MetaValues.isScalar matched its class exactly with getClass(), so its toString is the JDK's own]
-net.unit8.raoh.internal.MessageForm$Form#write -> java.lang.StringBuilder#append(java.lang.Object):java.lang.StringBuilder
+net.unit8.raoh.internal.MetaValues#textOf -> java.lang.Object#toString():java.lang.String
 
 [a value's own toString, or an exception that says what the caller configured wrongly, writes what the caller gave; neither is an issue nor the message of one]
 net.unit8.raoh.Ok#toString -> java.lang.String#valueOf(java.lang.Object):java.lang.String

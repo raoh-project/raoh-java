@@ -6,6 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.RandomAccess;
@@ -22,7 +23,8 @@ import java.util.RandomAccess;
  * <p>Equality is the list's: two values are equal when they read as equal lists, and a value
  * equals a plain list with the same maps, or a list of metadata Raoh holds with the same maps.
  * What the maps do not show, such as a nested issue's message key or whether its message is
- * custom, takes no part in it. Comparing it with a value Raoh holds, and working out its hash
+ * custom, takes no part in it. No list or map it reads as can be changed, at any depth, so its
+ * hash code, worked out once, stays the list's. Comparing it with a value Raoh holds, and working out its hash
  * code, walk what it reads as with a stack of their own, so the depth of the issues below never
  * reaches the call stack.
  *
@@ -142,7 +144,14 @@ public final class CandidateFailures extends AbstractList<Map<String, Object>>
             List<Issues> failures = children();
             var children = new ArrayList<List<Map<String, Object>>>(failures.size());
             for (Issues failure : failures) {
-                children.add(failure.toJsonList());
+                // Each map of toJsonList is made for this call, and what it holds cannot be
+                // changed; wrapped, none of what the list reads as can be, so its hash code holds.
+                List<Map<String, Object>> serialized = failure.toJsonList();
+                var held = new ArrayList<Map<String, Object>>(serialized.size());
+                for (Map<String, Object> issue : serialized) {
+                    held.add(Collections.unmodifiableMap(issue));
+                }
+                children.add(Collections.unmodifiableList(held));
             }
             read = project(children);
             projected = read;

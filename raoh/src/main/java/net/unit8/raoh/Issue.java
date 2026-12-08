@@ -26,7 +26,8 @@ import java.util.Map;
  * function returns, is copied too, so changing it afterwards does not change the issue.
  *
  * <p>An issue holds only what Raoh can write of it. Its code, message key and message, its
- * metadata keys and every string in its metadata are text, sequences of Unicode scalar values; and
+ * metadata keys and every string in its metadata, the text of a {@link java.net.URI} and the
+ * name of an enum constant included, are text, sequences of Unicode scalar values; and
  * its metadata holds values of the Raoh Specification's value model alone: {@code null}, strings,
  * booleans, numbers ({@link Integer}, {@link Long}, {@link Double}, {@link java.math.BigDecimal}
  * and the like, of exactly those classes), the values of {@code java.time}, enum constants,

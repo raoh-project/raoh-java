@@ -108,7 +108,17 @@ public final class Text {
      * @return the name of its class
      */
     public static String classNameOf(Object value) {
-        String name = value.getClass().getSimpleName();
+        return nameOf(value.getClass());
+    }
+
+    /**
+     * The simple name of {@code type}, as {@link #classNameOf(Object)} gives it.
+     *
+     * @param type the class
+     * @return its name
+     */
+    public static String nameOf(Class<?> type) {
+        String name = type.getSimpleName();
         return !name.isEmpty() && is(name) ? name : "Object";
     }
 }
