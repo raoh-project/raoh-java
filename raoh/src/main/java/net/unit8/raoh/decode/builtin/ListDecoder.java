@@ -238,16 +238,11 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
                 }
             }
             if (!missingAt.isEmpty()) {
-                // Described when they are found missing, as they were compared, and once: each
-                // missing element is the very description expected holds for it. Only a list too
-                // long to hold whole, whose end expected counts in words, has its missing
-                // elements described again.
-                var expected = MetaValues.describeEach(required);
-                var missing = new ArrayList<@Nullable Object>(missingAt.size());
-                for (int i : missingAt) {
-                    missing.add(expected.size() == required.size() ? expected.get(i) : required.get(i));
-                }
-                var missingList = MetaValues.describeEach(missing);
+                // Described when they are found missing, as they were compared, and once: a
+                // missing element is said as expected says it, wherever the lists end in words.
+                var each = MetaValues.describeEach(required);
+                var expected = each.all();
+                var missingList = each.at(missingAt);
                 var meta = Map.<String, Object>of("expected", expected, "missing", missingList);
                 return Result.failWith(path, ErrorCodes.MISSING_ELEMENTS, message,
                         "must contain all of " + MessageForm.of(expected) + " (missing: " + MessageForm.of(missingList) + ")",
@@ -287,7 +282,7 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
             if (duplicates != null) {
                 // The duplicates are what the element decoder made, which may be any value: they
                 // are described, not written by their toString.
-                var duplicatesList = MetaValues.describeEach(duplicates);
+                var duplicatesList = MetaValues.describeEach(new ArrayList<>(duplicates)).all();
                 var meta = Map.<String, Object>of("duplicates", duplicatesList);
                 return Result.failWith(path, ErrorCodes.DUPLICATE_ELEMENT, message,
                         "must not contain duplicates: " + MessageForm.of(duplicatesList), meta);

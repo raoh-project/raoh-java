@@ -22,11 +22,12 @@ import java.util.AbstractMap;
 import java.util.AbstractSet;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collection;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -35,6 +36,7 @@ import java.util.RandomAccess;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * The values an issue's metadata holds, defined once.
@@ -53,9 +55,9 @@ import java.util.UUID;
  * {@value #SIZE} values, counted as its copy holds them: a list held in two places counts in
  * both, so that a value of a few dozen lists that share each other cannot stand for a billion.
  * Each list, set, map, present {@link Presence} and present {@link Optional} is a level, and each
- * value, the containers included, counts one. The issues a {@code one_of_failed} lists are held
- * only as a metadata value of their own, directly under its key: that is where rebasing and
- * resolving an issue reach them.
+ * value, the containers and {@code null} included, counts one. The issues a {@code one_of_failed}
+ * lists are held only as a metadata value of their own, directly under its key: that is where
+ * rebasing and resolving an issue reach them.
  *
  * <p>Two operations put values in, and they differ by who the value comes from:
  *
@@ -70,7 +72,8 @@ import java.util.UUID;
  *       class, a string that is not text by {@link Text#NOT_TEXT}, a list that holds itself by
  *       its class, one nested too deep or holding too much by words that say so, and a set is
  *       described as the list of its elements in its order, since two elements may be described
- *       alike.</li>
+ *       alike. Issues are never what a decoder found, so a value that holds them is named by its
+ *       class too.</li>
  * </ul>
  *
  * <p>A list, set or map either operation made carries how deep it nests and how many values it
@@ -78,12 +81,16 @@ import java.util.UUID;
  * again. The metadata of an issue carries whether it holds issues too, and is put elsewhere only
  * if it does not.
  *
- * <p>Both operations, and {@link #plain(Object)}, walk a value with a stack of their own, so a
- * value nested as deep as the rules allow takes none of the caller's call stack.
+ * <p>Both operations, {@link #plain(Object)}, and the equality and hash code of what they make,
+ * walk a value with a stack of their own, so a value nested as deep as the rules allow takes
+ * none of the caller's call stack. A walk that describes reads at most {@value #SIZE} values,
+ * whatever it puts in their place.
  *
  * <p>Reading a list, set or map runs the code its class has for being read: that is how Java
  * reads a collection, and Raoh reads one so when it decodes an input too. Nothing else of the
- * value's class runs: no {@code toString}, {@code equals} or {@code hashCode} of an element.
+ * value's class runs: no {@code toString}, {@code equals} or {@code hashCode} of an element. Two
+ * values a set holds are told apart by an order of the model's own, under which two values are
+ * the same exactly when Java's {@code equals} says they are equal.
  *
  * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
  * may change or go in any release.
@@ -125,13 +132,16 @@ public final class MetaValues {
      * key, of values of the model alone.
      *
      * <p>Metadata this method already gave is given back as it is, so an issue made from another
-     * issue's metadata copies nothing. A {@code null} value the map holds is kept.
+     * issue's metadata copies nothing. A {@code null} value the map holds is kept. The map is read
+     * by the rules of every map below it, its keys included; only its values may be issues, and
+     * each has a budget of its own.
      *
      * @param meta the metadata
      * @return the metadata the issue holds
-     * @throws IllegalArgumentException if a key is not text, or a value breaks a rule of the
-     *                                  model
-     * @throws NullPointerException     if {@code meta} or one of its keys is {@code null}
+     * @throws IllegalArgumentException if a key is not text, two keys are equal as text, or a
+     *                                  value breaks a rule of the model
+     * @throws NullPointerException     if {@code meta} or a key of a map at any depth is
+     *                                  {@code null}
      */
     public static Map<String, Object> owned(Map<String, Object> meta) {
         if (meta instanceof IssueMeta issueMeta) {
@@ -141,8 +151,10 @@ public final class MetaValues {
         boolean holdsIssues = false;
         int height = 0;
         long size = 1;
-        for (Map.Entry<String, Object> entry : meta.entrySet()) {
-            String key = Text.require(Objects.requireNonNull(entry.getKey(), "a metadata key"), "a metadata key");
+        int read = 0;
+        for (Map.Entry<?, ?> entry : meta.entrySet()) {
+            read++;
+            String key = Objects.requireNonNull(keyOf(entry.getKey(), Where.METADATA, false));
             Object value = entry.getValue();
             if (value instanceof IssueBearingMeta) {
                 holdsIssues = true;
@@ -151,11 +163,15 @@ public final class MetaValues {
                 continue;
             }
             var walk = new Walk(false, SIZE);
+            @Nullable Object made = walk.value(value, Where.METADATA.key(key));
             // The map's type says no value is null, but a map of a caller's can hold one, and
             // null is a value of the model: it is kept, and the map holds it as it was given.
-            copy.put(key, value == null ? entry.getValue() : walk.run(value, new Where(null, "the metadata " + key, false)));
+            copy.put(key, made == null ? value : made);
             height = Math.max(height, walk.deepest);
-            size = saturated(size + SIZE - walk.left);
+            size = saturated(size + walk.spent());
+        }
+        if (copy.size() != read) {
+            throw twoKeysEqualAsText(Where.METADATA);
         }
         return new IssueMeta(copy, holdsIssues, height + 1, size);
     }
@@ -164,8 +180,8 @@ public final class MetaValues {
      * A value a decoder found, as an issue's metadata holds it: itself, where it is a value of the
      * model, each part described in turn where it holds others, and otherwise words that name it.
      *
-     * <p>What it gives holds at most {@value #SIZE} values; a value that would hold more is named
-     * by words that say so.
+     * <p>What it gives holds at most {@value #SIZE} values; a value that would hold more, or whose
+     * description takes reading more, is named by words that say so.
      *
      * @param value the value
      * @return the value, or what names it
@@ -175,58 +191,161 @@ public final class MetaValues {
     }
 
     /**
-     * Each of {@code values}, as {@link #describe(Object)} gives it, in a list that holds at most
-     * {@value #SIZE} values.
+     * Each of {@code values}, described as {@link #describe(Object)} describes a value, for an
+     * issue that lists them, or some of them, in lists of at most {@value #SIZE} values.
      *
-     * <p>The list is described whole where it can be. Otherwise each value is described by itself
-     * with an equal share of what the list may hold, so whether a value is described in full
-     * depends on it alone; and past as many values as fit, the list ends with words that say how
-     * many more there are.
+     * <p>The values are described whole where the list of all of them can hold them. Otherwise
+     * each value is described by itself with an equal share of what the list may hold, so whether
+     * a value is described in full depends on it alone. Either way a value is described once:
+     * every list {@link Each} gives says it the same way.
      *
      * @param values the values
-     * @return the list of what each is described as
+     * @return their descriptions
      */
-    public static List<@Nullable Object> describeEach(Collection<?> values) {
-        var walk = new Walk(true, SIZE);
-        try {
-            walk.spend(1, Where.NOWHERE);
-            walk.depth = 1;
-            walk.deepest = 1;
-            var whole = new ArrayList<@Nullable Object>(values.size());
+    public static Each describeEach(List<?> values) {
+        return Each.of(values);
+    }
+
+    /**
+     * The values of a list, each described once, and lists of them as an issue holds them: past
+     * as many values as fit, a list ends with words that say how many more there are.
+     */
+    public static final class Each {
+        /** The values a list may hold besides itself. */
+        private static final int ROOM = SIZE - 1;
+
+        private final List<?> values;
+        private final int size;
+        /** The description of each value from the first, as far as the list of all says them. */
+        private final Described[] described;
+        /** What a value past those is described within; 0 where all of them are described. */
+        private final long share;
+
+        private Each(List<?> values, int size, Described[] described, long share) {
+            this.values = values;
+            this.size = size;
+            this.described = described;
+            this.share = share;
+        }
+
+        /** What a value is described as, how many values that holds, and how deep it nests. */
+        private static final class Described {
+            final @Nullable Object value;
+            final long count;
+            final int levels;
+
+            Described(@Nullable Object value, long count, int levels) {
+                this.value = value;
+                this.count = count;
+                this.levels = levels;
+            }
+        }
+
+        static Each of(List<?> values) {
+            int size = values.size();
+            // A list that holds more than ROOM values is not described whole, so it is not read
+            // whole: what is read and kept is no larger than what the issue can hold.
+            if (size <= ROOM) {
+                var walk = new Walk(true, SIZE);
+                var described = new Described[size];
+                try {
+                    walk.spend(1, Where.NOWHERE);
+                    walk.depth = 1;
+                    int i = 0;
+                    for (Object value : values) {
+                        if (i == size) {
+                            break;
+                        }
+                        long before = walk.left;
+                        walk.deepest = 1;
+                        @Nullable Object made = walk.value(value, Where.NOWHERE);
+                        described[i++] = new Described(made, before - walk.left, walk.deepest);
+                    }
+                    return new Each(values, size, described, 0);
+                } catch (TooLarge e) {
+                    // Below: each value by itself.
+                }
+            }
+            int kept = kept(size);
+            int slots = kept < size ? kept + 1 : kept;
+            long share = ROOM / Math.max(slots, 1);
+            var described = new Described[kept];
+            int i = 0;
             for (Object value : values) {
-                whole.add(walk.value(value, Where.NOWHERE));
+                if (i == kept) {
+                    break;
+                }
+                described[i++] = alone(value, share);
             }
-            return new OwnedList(whole.toArray(), walk.deepest, SIZE - walk.left);
-        } catch (TooLarge e) {
-            // Below: each value by itself.
+            return new Each(values, size, described, share);
         }
-        int count = values.size();
-        long room = SIZE - 1;
-        int kept = count <= room ? count : (int) (room - 1);
-        int slots = kept < count ? kept + 1 : kept;
-        long share = room / Math.max(slots, 1);
-        var each = new ArrayList<@Nullable Object>(slots);
-        int levels = 1;
-        long held = 1;
-        for (Object value : values) {
-            if (each.size() == kept) {
-                break;
+
+        /** How many of {@code size} values a list says before the words for the rest. */
+        private static int kept(int size) {
+            return size <= ROOM ? size : ROOM - 1;
+        }
+
+        private static Described alone(@Nullable Object value, long share) {
+            if (value == null) {
+                return new Described(null, 1, 1);
             }
-            var alone = new Walk(true, share);
-            each.add(value == null ? null : alone.describe(value, 1));
-            levels = Math.max(levels, alone.deepest);
-            held += value == null ? 1 : alone.budget - alone.left;
+            var walk = new Walk(true, share);
+            Object made = walk.describe(value, 1);
+            return new Described(made, walk.spent(), walk.deepest);
         }
-        if (kept < count) {
-            each.add("and " + (count - kept) + " more");
-            held += 1;
+
+        private Described at(int index) {
+            return index < described.length ? described[index] : alone(values.get(index), share);
         }
-        return new OwnedList(each.toArray(), levels, held);
+
+        /**
+         * The list of all the values.
+         *
+         * @return the list
+         */
+        public List<@Nullable Object> all() {
+            return list(size, null);
+        }
+
+        /**
+         * The list of the values at {@code indices}, each described as {@link #all()} describes
+         * it.
+         *
+         * @param indices indices of the values, in the order the list takes them
+         * @return the list
+         * @throws IndexOutOfBoundsException if an index is not an index of the values
+         */
+        public List<@Nullable Object> at(List<Integer> indices) {
+            int count = indices.size();
+            for (int j = 0; j < count; j++) {
+                Objects.checkIndex(indices.get(j), size);
+            }
+            return list(count, indices);
+        }
+
+        private OwnedList list(int count, @Nullable List<Integer> indices) {
+            int keep = kept(count);
+            @Nullable Object[] out = new @Nullable Object[keep < count ? keep + 1 : keep];
+            int levels = 1;
+            long held = 1;
+            for (int j = 0; j < keep; j++) {
+                Described one = at(indices == null ? j : indices.get(j));
+                out[j] = one.value;
+                levels = Math.max(levels, one.levels);
+                held += one.count;
+            }
+            if (keep < count) {
+                out[keep] = "and " + (count - keep) + " more";
+                held += 1;
+            }
+            return new OwnedList(out, levels, held);
+        }
     }
 
     /**
      * {@code value} with each list, set and map this class made replaced by a JDK one that holds
-     * the same, so that what serializes it needs to know no class of Raoh's. The issues of a
+     * the same, so that what serializes it needs to know no class of Raoh's: a list and a set
+     * each as a list of its elements in its order, a map as a map. The issues of a
      * {@code one_of_failed} are left as they are, for the caller to write in their own form.
      *
      * @param value a metadata value, or an issue's metadata
@@ -308,10 +427,9 @@ public final class MetaValues {
                     }
                     return Collections.unmodifiableMap(copy);
                 }
-                case Set<?> _ -> {
-                    return Collections.unmodifiableSet(new LinkedHashSet<>(values));
-                }
                 case Collection<?> _ -> {
+                    // A set too: JSON has no sets, and a JDK set would ask each element's
+                    // hashCode, which walks the element on the call stack.
                     return Collections.unmodifiableList(values);
                 }
                 case Presence.Present<?> _ -> {
@@ -328,9 +446,37 @@ public final class MetaValues {
         return n < 0 ? Long.MAX_VALUE : n;
     }
 
+    /**
+     * A key of a map, as a copy holds it: the key, where it is a name; otherwise a refusal, or,
+     * for a walk that describes, {@code null}, since a key that is no name names nothing a message
+     * or JSON can say.
+     */
+    private static @Nullable String keyOf(@Nullable Object key, Where map, boolean describing) {
+        if (!(key instanceof String s)) {
+            if (describing) {
+                return null;
+            }
+            if (key == null) {
+                throw new NullPointerException(map.toString() + " has a null key");
+            }
+            throw new IllegalArgumentException(map.toString() + " has a key that is no String");
+        }
+        if (describing && !Text.is(s)) {
+            return null;
+        }
+        return Text.require(s, "a key of " + map.toString());
+    }
+
+    /** The refusal of a map whose copy would hold fewer entries than it has. */
+    private static IllegalArgumentException twoKeysEqualAsText(Where map) {
+        // An IdentityHashMap can hold two keys equal as text.
+        return new IllegalArgumentException(map.toString() + " has two keys that are equal as text");
+    }
+
     /** Where a value is in the metadata, put in words only when a refusal says it. */
     private record Where(@Nullable Where outer, String step, boolean anElement) {
         static final Where NOWHERE = new Where(null, "a value", false);
+        static final Where METADATA = new Where(null, "the metadata", false);
 
         Where key(String key) {
             return new Where(this, key, false);
@@ -380,33 +526,58 @@ public final class MetaValues {
     /**
      * A walk over one value, copying it into values of the model: refusing what breaks a rule, for
      * {@link #owned}, or naming it in words, for {@link #describe}.
+     *
+     * <p>It keeps two counts. {@link #left} is what the copy may still hold, and words put in
+     * place of a part read give back what the part took. {@link #reads} is what the walk may
+     * still read, and nothing gives it back: reading a part costs the same whatever is put in
+     * its place.
      */
     private static final class Walk {
         final boolean describing;
         final long budget;
-        /** The values the value may still hold. */
+        /** The values the copy may still hold. */
         long left;
+        /** The values the walk may still read. */
+        long reads;
         /** The levels around the value under way. */
         int depth;
         /** The deepest level the value reaches so far. */
         int deepest;
-        /** The lists, sets and maps around the value under way, by identity. */
-        final List<Object> holders = new ArrayList<>();
+        /** The lists, sets and maps around the value under way, by identity, once there is one. */
+        @Nullable Set<Object> holders;
 
         Walk(boolean describing, long budget) {
             this.describing = describing;
             this.budget = budget;
             this.left = budget;
+            this.reads = budget;
+        }
+
+        /** How many values the copy holds. */
+        long spent() {
+            return budget - left;
         }
 
         void spend(long n, Where where) {
             left -= n;
             if (left < 0) {
-                if (describing) {
-                    throw new TooLarge();
-                }
-                throw new IllegalArgumentException(where.toString() + " holds more than " + budget + " values");
+                throw tooMuch(where);
             }
+        }
+
+        /** Counts one value read. */
+        void read(Where where) {
+            reads--;
+            if (reads < 0) {
+                throw tooMuch(where);
+            }
+        }
+
+        private RuntimeException tooMuch(Where where) {
+            if (describing) {
+                return new TooLarge();
+            }
+            return new IllegalArgumentException(where.toString() + " holds more than " + budget + " values");
         }
 
         /** What a value that breaks a rule becomes: a refusal for a caller's, words for a decoder's. */
@@ -420,6 +591,7 @@ public final class MetaValues {
 
         @Nullable Object value(@Nullable Object value, Where where) {
             if (value == null) {
+                read(where);
                 spend(1, where);
                 return null;
             }
@@ -461,17 +633,9 @@ public final class MetaValues {
                 } else if (top.copy.source instanceof Map<?, ?> map) {
                     var entry = (Map.Entry<?, ?>) top.copy.parts.next();
                     top.read++;
-                    if (!(entry.getKey() instanceof String key)) {
-                        if (!describing) {
-                            throw new IllegalArgumentException(top.where.toString() + " has a key that is no String");
-                        }
-                        stack.pop();
-                        made = abandon(top, Text.classNameOf(map));
-                    } else if (!Text.is(key)) {
-                        if (!describing) {
-                            Text.require(key, "a key of " + top.where.toString());
-                        }
-                        // A key that is no name names nothing a message or JSON can say.
+                    @Nullable String key = keyOf(entry.getKey(), top.where, describing);
+                    if (key == null) {
+                        read(top.where);
                         stack.pop();
                         made = abandon(top, Text.classNameOf(map));
                     } else {
@@ -486,6 +650,7 @@ public final class MetaValues {
 
         /** {@code value} as the walk holds it, or {@link #PENDING} where it began to copy it. */
         private @Nullable Object step(@Nullable Object value, Where where, ArrayDeque<Reading> stack) {
+            read(where);
             if (value == null) {
                 spend(1, where);
                 return null;
@@ -509,9 +674,10 @@ public final class MetaValues {
                 deepest = Math.max(deepest, depth + measured.levels());
                 return value;
             }
-            if ((value instanceof IssueBearingMeta || value instanceof Measured) && !describing) {
-                throw new IllegalArgumentException(
-                        where.toString() + " holds issues, which an issue holds only as a metadata value of its own");
+            if (value instanceof IssueBearingMeta || value instanceof Measured) {
+                // Read as a list or map, issues would be serialized whole to say even one of them.
+                return broken(where, "holds issues, which an issue holds only as a metadata value of its own",
+                        Text.classNameOf(value));
             }
             if (value instanceof Presence<?> presence && !(presence instanceof Presence.Present<?>)) {
                 spend(1, where);
@@ -535,12 +701,9 @@ public final class MetaValues {
                 return broken(where, "nests deeper than " + DEPTH, TOO_DEEP);
             }
             boolean holds = value instanceof Collection<?> || value instanceof Map<?, ?>;
-            if (holds) {
-                for (Object holder : holders) {
-                    if (holder == value) {
-                        return broken(where, "holds itself, and no copy of it is finite", Text.classNameOf(value));
-                    }
-                }
+            Set<Object> around = holders;
+            if (holds && around != null && around.contains(value)) {
+                return broken(where, "holds itself, and no copy of it is finite", Text.classNameOf(value));
             }
             var reading = new Reading(new Copy(value), where, left, deepest, holds);
             spend(1, where);
@@ -548,7 +711,11 @@ public final class MetaValues {
             // The levels below are counted afresh: a part read before this one is no part of it.
             deepest = depth;
             if (holds) {
-                holders.add(value);
+                if (around == null) {
+                    around = Collections.newSetFromMap(new IdentityHashMap<>());
+                    holders = around;
+                }
+                around.add(value);
             }
             stack.push(reading);
             return PENDING;
@@ -567,24 +734,26 @@ public final class MetaValues {
                         entries.put((String) copy.keys.get(i), copy.values.get(i));
                     }
                     if (entries.size() != reading.read) {
-                        // An IdentityHashMap can hold two keys equal as text.
                         if (!describing) {
-                            throw new IllegalArgumentException(
-                                    reading.where.toString() + " has two keys that are equal as text");
+                            throw twoKeysEqualAsText(reading.where);
                         }
                         return abandon(reading, Text.classNameOf(map));
                     }
                     made = new OwnedMap(entries, levels, count);
                 }
                 case Set<?> _ when !describing -> {
-                    var set = new OwnedSet(copy.values, levels, count);
-                    if (set.size() != copy.values.size()) {
-                        // A set whose own equality is not the model's can hold two elements the
-                        // model holds as one.
-                        throw new IllegalArgumentException(
-                                reading.where.toString() + " holds two elements that are equal as values of the model");
+                    @Nullable Object[] elements = copy.values.toArray();
+                    @Nullable Object[] sorted = elements.clone();
+                    Arrays.sort(sorted, Order::compare);
+                    for (int i = 1; i < sorted.length; i++) {
+                        if (Order.compare(sorted[i - 1], sorted[i]) == 0) {
+                            // A set whose own equality is not the model's can hold two elements
+                            // the model holds as one.
+                            throw new IllegalArgumentException(reading.where.toString()
+                                    + " holds two elements that are equal as values of the model");
+                        }
                     }
-                    made = set;
+                    made = new OwnedSet(elements, sorted, levels, count);
                 }
                 case Collection<?> _ -> made = new OwnedList(copy.values.toArray(), levels, count);
                 default -> made = copy.plain();
@@ -594,7 +763,10 @@ public final class MetaValues {
             return made;
         }
 
-        /** Words for the whole of a value being read: what was read of it counts no more. */
+        /**
+         * Words for the whole of a value being read: what was read of it is held no more, and
+         * was read all the same.
+         */
         private Object abandon(Reading reading, String words) {
             leave(reading);
             left = reading.leftBefore;
@@ -605,8 +777,9 @@ public final class MetaValues {
 
         private void leave(Reading reading) {
             depth--;
-            if (reading.holds) {
-                holders.remove(holders.size() - 1);
+            Set<Object> around = holders;
+            if (reading.holds && around != null) {
+                around.remove(reading.copy.source);
             }
         }
     }
@@ -632,6 +805,237 @@ public final class MetaValues {
         }
     }
 
+    /**
+     * The order of the values a copy holds, under which two values are the same exactly when
+     * Java's {@code equals} says they are equal: values of different kinds by their kind, values
+     * of one class by that class's own order (a {@link BigDecimal} by its value and then its
+     * scale, a {@link Period} by its years, months and days), and a list, set, map, Presence or
+     * Optional by its parts in turn, a set's in the order of this order and a map's by key.
+     *
+     * <p>It walks with a stack of its own, and calls no {@code equals}, {@code hashCode} or
+     * {@code compareTo} of a list, set, map, Presence or Optional; a set's parts are in order from
+     * when the set was made, so comparing two sets sorts nothing. The issues a
+     * {@code one_of_failed} lists are only told equal or not, by their own equality: no set holds
+     * them.
+     */
+    static final class Order {
+        private Order() {}
+
+        /** The kind of each class whose values are compared by that class's own order. */
+        private static final Map<Class<?>, Integer> SCALAR_KINDS = scalarKinds();
+
+        private static final int NULL = 0;
+        private static final int ENUM = SCALAR_KINDS.size() + 1;
+        private static final int ABSENT = ENUM + 1;
+        private static final int PRESENT_NULL = ENUM + 2;
+        private static final int PRESENT = ENUM + 3;
+        private static final int EMPTY = ENUM + 4;
+        private static final int OPTIONAL = ENUM + 5;
+        private static final int LIST = ENUM + 6;
+        private static final int SET = ENUM + 7;
+        private static final int MAP = ENUM + 8;
+        private static final int ISSUES = ENUM + 9;
+
+        /** What {@link #alone} gives where the two values are compared by their parts. */
+        private static final int BY_PARTS = 2;
+
+        /** The order of enum classes of one name, which only different class loaders make. */
+        private static final AtomicLong NEXT_CLASS = new AtomicLong();
+        private static final ClassValue<Long> CLASS_ORDER = new ClassValue<>() {
+            @Override
+            protected Long computeValue(Class<?> type) {
+                return NEXT_CLASS.getAndIncrement();
+            }
+        };
+
+        private static Map<Class<?>, Integer> scalarKinds() {
+            List<Class<?>> classes = List.of(String.class, Boolean.class, Integer.class, Long.class, Short.class,
+                    Byte.class, Double.class, Float.class, BigInteger.class, BigDecimal.class, LocalDate.class,
+                    LocalTime.class, LocalDateTime.class, OffsetDateTime.class, OffsetTime.class,
+                    ZonedDateTime.class, Instant.class, Year.class, YearMonth.class, Duration.class, Period.class,
+                    UUID.class, URI.class);
+            var kinds = new IdentityHashMap<Class<?>, Integer>();
+            for (int i = 0; i < classes.size(); i++) {
+                kinds.put(classes.get(i), i + 1);
+            }
+            return Collections.unmodifiableMap(kinds);
+        }
+
+        /**
+         * Whether two values a copy holds are equal.
+         *
+         * @param a a list, set or map a copy holds
+         * @param b another
+         * @return whether they are equal
+         */
+        static boolean same(Measured a, Measured b) {
+            if (a == b) {
+                return true;
+            }
+            // The hash code of issues is their projection's: worked out only when asked for.
+            if (!a.holdsIssues() && !b.holdsIssues() && a.hashCode() != b.hashCode()) {
+                return false;
+            }
+            return compare(a, b) == 0;
+        }
+
+        /**
+         * The order of two values a copy holds.
+         *
+         * @param a a value
+         * @param b another
+         * @return negative, zero or positive as {@code a} comes before, with or after {@code b}
+         */
+        static int compare(@Nullable Object a, @Nullable Object b) {
+            int c = alone(a, b);
+            if (c != BY_PARTS) {
+                return c;
+            }
+            var stack = new ArrayDeque<Parts>();
+            stack.push(new Parts(partsOf(a), partsOf(b)));
+            while (true) {
+                Parts top = stack.peek();
+                if (top == null) {
+                    return 0;
+                }
+                if (top.next == top.a.length || top.next == top.b.length) {
+                    stack.pop();
+                    c = Integer.compare(top.a.length, top.b.length);
+                    if (c != 0) {
+                        return c;
+                    }
+                    continue;
+                }
+                @Nullable Object x = top.a[top.next];
+                @Nullable Object y = top.b[top.next];
+                top.next++;
+                c = alone(x, y);
+                if (c == BY_PARTS) {
+                    stack.push(new Parts(partsOf(x), partsOf(y)));
+                } else if (c != 0) {
+                    return c;
+                }
+            }
+        }
+
+        /** Two lists of parts, compared in turn, and how far. */
+        private static final class Parts {
+            final @Nullable Object[] a;
+            final @Nullable Object[] b;
+            int next;
+
+            Parts(@Nullable Object[] a, @Nullable Object[] b) {
+                this.a = a;
+                this.b = b;
+            }
+        }
+
+        /** The order of two values as far as it shows without their parts, or {@link #BY_PARTS}. */
+        private static int alone(@Nullable Object a, @Nullable Object b) {
+            if (a == b) {
+                return 0;
+            }
+            int kind = kindOf(a);
+            int other = kindOf(b);
+            if (kind != other) {
+                return Integer.compare(kind, other);
+            }
+            Object x = Objects.requireNonNull(a);
+            Object y = Objects.requireNonNull(b);
+            if (kind == ENUM) {
+                return enums((Enum<?>) x, (Enum<?>) y);
+            }
+            if (kind < ENUM) {
+                return Integer.signum(scalars(x, y));
+            }
+            if (kind == ABSENT || kind == PRESENT_NULL || kind == EMPTY) {
+                return 0;
+            }
+            if (kind == ISSUES) {
+                return x.equals(y) ? 0 : 1;
+            }
+            return BY_PARTS;
+        }
+
+        private static int kindOf(@Nullable Object value) {
+            if (value == null) {
+                return NULL;
+            }
+            Integer scalar = SCALAR_KINDS.get(value.getClass());
+            if (scalar != null) {
+                return scalar;
+            }
+            return switch (value) {
+                case Enum<?> _ -> ENUM;
+                case Presence.Absent<?> _ -> ABSENT;
+                case Presence.PresentNull<?> _ -> PRESENT_NULL;
+                case Presence.Present<?> _ -> PRESENT;
+                case Optional<?> optional -> optional.isEmpty() ? EMPTY : OPTIONAL;
+                case OwnedList _ -> LIST;
+                case OwnedSet _ -> SET;
+                case OwnedMap _, IssueMeta _ -> MAP;
+                case IssueBearingMeta _ -> ISSUES;
+                default -> throw new IllegalStateException(
+                        "no value a copy holds: " + Text.classNameOf(value));
+            };
+        }
+
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        private static int scalars(Object a, Object b) {
+            if (a instanceof BigDecimal x) {
+                var y = (BigDecimal) b;
+                int c = x.compareTo(y);
+                return c != 0 ? c : Integer.compare(x.scale(), y.scale());
+            }
+            if (a instanceof Period x) {
+                var y = (Period) b;
+                int c = Integer.compare(x.getYears(), y.getYears());
+                if (c == 0) {
+                    c = Integer.compare(x.getMonths(), y.getMonths());
+                }
+                return c != 0 ? c : Integer.compare(x.getDays(), y.getDays());
+            }
+            // Each other class is a final class of the JDK whose order is consistent with equals.
+            return ((Comparable) a).compareTo(b);
+        }
+
+        private static int enums(Enum<?> a, Enum<?> b) {
+            Class<?> x = a.getDeclaringClass();
+            Class<?> y = b.getDeclaringClass();
+            if (x != y) {
+                int c = x.getName().compareTo(y.getName());
+                return c != 0 ? c : Long.compare(CLASS_ORDER.get(x), CLASS_ORDER.get(y));
+            }
+            return Integer.compare(a.ordinal(), b.ordinal());
+        }
+
+        private static @Nullable Object[] partsOf(@Nullable Object value) {
+            return switch (value) {
+                case Presence.Present<?> present -> new @Nullable Object[] {present.value()};
+                case Optional<?> optional -> new @Nullable Object[] {optional.get()};
+                case Measured measured -> measured.ordered();
+                case null, default -> throw new IllegalStateException("no parts");
+            };
+        }
+
+        /**
+         * The hash code of a value a copy holds, as its own {@code hashCode} gives it, worked out
+         * without a call that walks it: a Presence or Optional takes its value's.
+         */
+        static int hashOf(@Nullable Object value) {
+            @Nullable Object at = value;
+            while (true) {
+                if (at instanceof Presence.Present<?> present) {
+                    at = present.value();
+                } else if (at instanceof Optional<?> optional && !optional.isEmpty()) {
+                    at = optional.get();
+                } else {
+                    return at == null ? 0 : at.hashCode();
+                }
+            }
+        }
+    }
+
     /** A list, set or map of metadata, which knows how deep it nests and how much it holds. */
     private sealed interface Measured permits OwnedList, OwnedSet, OwnedMap, IssueMeta {
         /** The levels it takes, itself included. */
@@ -644,6 +1048,24 @@ public final class MetaValues {
         default boolean holdsIssues() {
             return false;
         }
+
+        /**
+         * Its parts in the order {@link Order} compares them: a list's elements, a set's in that
+         * order, a map's keys and values in turn by key.
+         */
+        @Nullable Object[] ordered();
+    }
+
+    /** A map's keys and values in turn, by key. */
+    private static @Nullable Object[] byKey(Map<String, ? extends @Nullable Object> entries) {
+        var keys = entries.keySet().toArray(new String[0]);
+        Arrays.sort(keys);
+        @Nullable Object[] out = new @Nullable Object[keys.length * 2];
+        for (int i = 0; i < keys.length; i++) {
+            out[2 * i] = keys[i];
+            out[2 * i + 1] = entries.get(keys[i]);
+        }
+        return out;
     }
 
     /** A list of metadata, which no one can change. */
@@ -651,11 +1073,17 @@ public final class MetaValues {
         private final @Nullable Object[] elements;
         private final int levels;
         private final long count;
+        private final int hash;
 
         OwnedList(@Nullable Object[] elements, int levels, long count) {
             this.elements = elements;
             this.levels = levels;
             this.count = count;
+            int h = 1;
+            for (Object element : elements) {
+                h = 31 * h + Order.hashOf(element);
+            }
+            this.hash = h;
         }
 
         @Override
@@ -679,31 +1107,58 @@ public final class MetaValues {
         }
 
         @Override
+        public @Nullable Object[] ordered() {
+            return elements;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
         public String toString() {
             return MessageForm.of(this);
         }
     }
 
-    /** A set of metadata, in the order it was given, which no one can change. */
+    /**
+     * A set of metadata, in the order it was given, which no one can change. Asking whether it
+     * holds a value reads its elements in turn.
+     */
     static final class OwnedSet extends AbstractSet<@Nullable Object> implements Measured {
-        private final Set<@Nullable Object> elements;
+        private final @Nullable Object[] elements;
+        private final @Nullable Object[] sorted;
         private final int levels;
         private final long count;
+        private final int hash;
 
-        OwnedSet(List<@Nullable Object> elements, int levels, long count) {
-            this.elements = Collections.unmodifiableSet(new LinkedHashSet<>(elements));
+        OwnedSet(@Nullable Object[] elements, @Nullable Object[] sorted, int levels, long count) {
+            this.elements = elements;
+            this.sorted = sorted;
             this.levels = levels;
             this.count = count;
+            int h = 0;
+            for (Object element : elements) {
+                h += Order.hashOf(element);
+            }
+            this.hash = h;
         }
 
         @Override
         public Iterator<@Nullable Object> iterator() {
-            return elements.iterator();
+            List<@Nullable Object> view = Collections.unmodifiableList(Arrays.<@Nullable Object>asList(elements));
+            return view.iterator();
         }
 
         @Override
         public int size() {
-            return elements.size();
+            return elements.length;
         }
 
         @Override
@@ -717,6 +1172,21 @@ public final class MetaValues {
         }
 
         @Override
+        public @Nullable Object[] ordered() {
+            return sorted;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
         public String toString() {
             return MessageForm.of(this);
         }
@@ -727,11 +1197,18 @@ public final class MetaValues {
         private final Map<String, @Nullable Object> entries;
         private final int levels;
         private final long count;
+        private final int hash;
+        private @Nullable Object @Nullable [] ordered;
 
         OwnedMap(Map<String, @Nullable Object> entries, int levels, long count) {
             this.entries = Collections.unmodifiableMap(entries);
             this.levels = levels;
             this.count = count;
+            int h = 0;
+            for (Map.Entry<String, @Nullable Object> entry : entries.entrySet()) {
+                h += entry.getKey().hashCode() ^ Order.hashOf(entry.getValue());
+            }
+            this.hash = h;
         }
 
         @Override
@@ -755,6 +1232,26 @@ public final class MetaValues {
         }
 
         @Override
+        public @Nullable Object[] ordered() {
+            @Nullable Object[] parts = ordered;
+            if (parts == null) {
+                parts = byKey(entries);
+                ordered = parts;
+            }
+            return parts;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+        }
+
+        @Override
+        public int hashCode() {
+            return hash;
+        }
+
+        @Override
         public String toString() {
             return MessageForm.of(this);
         }
@@ -769,12 +1266,28 @@ public final class MetaValues {
         private final boolean holdsIssues;
         private final int levels;
         private final long count;
+        /** The hash code, worked out the first time it is asked for where the map holds issues. */
+        private @Nullable Integer hash;
+        private @Nullable Object @Nullable [] ordered;
 
         IssueMeta(TreeMap<String, Object> entries, boolean holdsIssues, int levels, long count) {
             this.entries = Collections.unmodifiableMap(entries);
             this.holdsIssues = holdsIssues;
             this.levels = levels;
             this.count = count;
+            if (!holdsIssues) {
+                this.hash = hashOfEntries();
+            }
+        }
+
+        private int hashOfEntries() {
+            int h = 0;
+            for (Map.Entry<String, Object> entry : entries.entrySet()) {
+                Object value = entry.getValue();
+                h += entry.getKey().hashCode()
+                        ^ (value instanceof IssueBearingMeta ? value.hashCode() : Order.hashOf(value));
+            }
+            return h;
         }
 
         @Override
@@ -812,6 +1325,37 @@ public final class MetaValues {
         @Override
         public boolean holdsIssues() {
             return holdsIssues;
+        }
+
+        @Override
+        public @Nullable Object[] ordered() {
+            @Nullable Object[] parts = ordered;
+            if (parts == null) {
+                // The entries are in key order already.
+                parts = new @Nullable Object[entries.size() * 2];
+                int i = 0;
+                for (Map.Entry<String, Object> entry : entries.entrySet()) {
+                    parts[i++] = entry.getKey();
+                    parts[i++] = entry.getValue();
+                }
+                ordered = parts;
+            }
+            return parts;
+        }
+
+        @Override
+        public boolean equals(@Nullable Object o) {
+            return o instanceof Measured other ? Order.same(this, other) : super.equals(o);
+        }
+
+        @Override
+        public int hashCode() {
+            Integer h = hash;
+            if (h == null) {
+                h = hashOfEntries();
+                hash = h;
+            }
+            return h;
         }
 
         @Override

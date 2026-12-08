@@ -10,7 +10,10 @@ import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.LocalDate;
+import java.time.Period;
+import java.util.AbstractList;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -173,6 +176,23 @@ class DiagnosticTextTest {
                 }
                 Object tooDeep = optionals;
                 assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
+
+                // A set of it is made, compared, hashed and serialized without its elements' own
+                // equals or hashCode, which would walk them on the call stack.
+                Set<Object> holdsDeep = Collections.newSetFromMap(new IdentityHashMap<>());
+                holdsDeep.add(deep);
+                var inSet = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
+                var again = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
+                assertEquals(inSet, again);
+                assertEquals(inSet.hashCode(), again.hashCode());
+                new Issues(List.of(inSet)).toJsonList();
+                Object twin = 1;
+                for (int i = 0; i < 999; i++) {
+                    twin = List.of(twin);
+                }
+                holdsDeep.add(twin);
+                assertThrows(IllegalArgumentException.class,
+                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep)));
             } catch (Throwable t) {
                 failure[0] = t;
             }
@@ -198,6 +218,49 @@ class DiagnosticTextTest {
     }
 
     @Test
+    void metadataCountsEachNullItHoldsAsAValue() {
+        var meta = new HashMap<String, Object>();
+        meta.put("list", Collections.nCopies(99_998, 1));
+        // The metadata, the list and its elements: 100,000 values, as many as a value may hold.
+        var full = Issue.of(Path.ROOT, "c", "m", meta).meta();
+        Issue.of(Path.ROOT, "c", "m", Map.of("k", full));
+        meta.put("null", null);
+        var over = Issue.of(Path.ROOT, "c", "m", meta).meta();
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", over)));
+    }
+
+    enum Shade { DARK, LIGHT }
+
+    @Test
+    void heldValuesAreTheSameExactlyWhenEqualsSaysSo() {
+        List<Object> values = List.of(1, 1L, 1.0, 0.0, -0.0, Double.NaN, new BigDecimal("1.0"), new BigDecimal("1.00"),
+                "a", true, Period.ofYears(1), Period.ofMonths(12), URI.create("http://a/%7e"),
+                URI.create("http://a/%7E"), Shade.DARK, Shade.LIGHT, Optional.empty(), Optional.of(1),
+                new Presence.Present<>(1), new Presence.Absent<>(), new Presence.PresentNull<>(),
+                List.of(), List.of(1), Set.of(1), Map.of(), Map.of("a", 1));
+        for (Object a : values) {
+            Object x = Issue.of(Path.ROOT, "c", "m", Map.of("v", List.of(a))).meta().get("v");
+            assertEquals(List.of(a).hashCode(), x.hashCode(), () -> "the hash code of " + a);
+            for (Object b : values) {
+                // Made apart, so no answer comes from their being one object.
+                Object y = Issue.of(Path.ROOT, "c", "m", Map.of("v", List.of(b))).meta().get("v");
+                assertEquals(a.equals(b), x.equals(y), () -> a + " and " + b);
+                Set<Object> both = Collections.newSetFromMap(new IdentityHashMap<>());
+                both.add(x);
+                both.add(y);
+                boolean refused;
+                try {
+                    Issue.of(Path.ROOT, "c", "m", Map.of("s", both));
+                    refused = false;
+                } catch (IllegalArgumentException e) {
+                    refused = true;
+                }
+                assertEquals(a.equals(b), refused, () -> "a set of " + a + " and " + b);
+            }
+        }
+    }
+
+    @Test
     void aSetOrMapIsHeldWithEveryElementItHas() {
         Set<Object> twoLists = Collections.newSetFromMap(new IdentityHashMap<>());
         twoLists.add(new ArrayList<>(List.of(1)));
@@ -208,6 +271,7 @@ class DiagnosticTextTest {
         twoKeys.put(new String("a"), 1);
         twoKeys.put(new String("a"), 2);
         assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", twoKeys)));
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", twoKeys));
         assertEquals("IdentityHashMap", MetaValues.describe(twoKeys));
 
         // Two values outside the model are described alike, and a set of them as the list of both.
@@ -236,6 +300,49 @@ class DiagnosticTextTest {
         var badKey = new LinkedHashMap<String, Object>();
         badKey.put("\uD800", 1);
         assertEquals("LinkedHashMap", MetaValues.describe(badKey));
+    }
+
+    @Test
+    void aDescriptionReadsNoMoreValuesThanItMayHoldWhateverItPutsInTheirPlace() {
+        var unsayable = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < 1000; i++) {
+            unsayable.put("k" + i, i);
+        }
+        unsayable.put("\uD800", 0);
+        assertEquals(List.of("LinkedHashMap"), MetaValues.describe(List.of(unsayable)));
+        // A thousand of it are a thousand words, and a million values to read.
+        assertEquals("value holding more than 100000 values", MetaValues.describe(Collections.nCopies(1000, unsayable)));
+    }
+
+    @Test
+    void aListTooLongToHoldIsReadOnlyAsFarAsItsIssueHoldsAndSaysEachValueOnce() {
+        // As long as a list can be: making room for all of it, or reading it all, would not end.
+        List<Object> longest = new AbstractList<>() {
+            @Override
+            public Object get(int index) {
+                return index == 0 ? List.of("a", "b") : 1;
+            }
+
+            @Override
+            public int size() {
+                return Integer.MAX_VALUE;
+            }
+        };
+        var each = MetaValues.describeEach(longest);
+        List<?> all = each.all();
+        assertEquals(99_999, all.size());
+        assertEquals("and " + (Integer.MAX_VALUE - 99_998) + " more", all.getLast());
+        // Each value has a share of one value: the first is said in words, the same in every list.
+        assertEquals("value holding more than 1 values", all.getFirst());
+        assertEquals(List.of("value holding more than 1 values", 1), each.at(List.of(0, Integer.MAX_VALUE - 1)));
+    }
+
+    @Test
+    void theIssuesOfCandidatesAreWrittenByHowManyThereAreAndNeverRead() {
+        var failed = only(Decoders.oneOf(string(), decimal()).decode(true, Path.ROOT));
+        assertEquals("<issues of 2 candidates>", MessageResolver.interpolate("{candidates}", failed.meta()));
+        assertEquals("CandidateFailures", MetaValues.describe(failed.meta().get("candidates")));
+        assertEquals("IssueMeta", MetaValues.describe(failed.meta()));
     }
 
     @Test

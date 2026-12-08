@@ -22,23 +22,32 @@ detailed from the current development cycle onward.
   candidates of a `one_of_failed`. Anything else, a list, set or map that holds itself, a value
   nested deeper than 1000 or holding more than 100,000 values, and a set or map whose copy would
   hold fewer elements than it does, such as an `IdentityHashMap` with two equal keys, is refused
-  the same way. A list, set, map, present `Presence` and present `Optional` is each a level, and
-  values are counted as the copy holds them, so a list shared at two places is kept and counts in
-  both, and a value of 30 lists that each hold the next twice is refused, where it stood for a
-  billion. The candidates of a `one_of_failed` are held only directly under a key, where
+  the same way, at the top of the metadata as at any depth; a `null` key anywhere is refused with
+  a `NullPointerException`. A list, set, map, present `Presence` and present `Optional` is each a
+  level, each value, `null` included, counts one, and values are counted as the copy holds them,
+  so a list shared at two places is kept and counts in both, and a value of 30 lists that each
+  hold the next twice is refused, where it stood for a billion. The candidates of a `one_of_failed` are held only directly under a key, where
   rebasing and resolving the issue reach them, and not inside an `Optional`, a `Presence` or the
   metadata of another issue. The copy of the metadata reaches every depth, so changing a list a
   `refine` metadata function returned no longer changes the issue. An issue made from another
   issue's metadata, or from a value of it, copies nothing: each list, set and map an issue holds
   knows how deep it nests and how much it holds, so where it is put is checked without reading
-  it. `Issues.toJsonList()` writes it in JDK lists, sets and maps.
+  it. Making an issue runs no `equals` or `hashCode` of a value its metadata holds: two elements
+  of a set are told apart by an order of Raoh's own, under which values are the same exactly when
+  `equals` says they are equal, and the equality and hash code of an issue's metadata are worked
+  out the same way, so metadata nested 1000 deep is made, compared and serialized on a thread with
+  a small stack. `Presence.Present#hashCode` is now specified: the hash code of its value, as
+  `Optional`'s is. `Issues.toJsonList()` writes the metadata in JDK lists and maps, and a set as
+  the list of its elements in its order.
 - **A message writes a metadata value as Raoh defines, and never by the `toString` of a class of
   the program's.** `MessageResolver.interpolate` and `MessageResolver.DEFAULT` write a value of
   the model as before (`[a, b]`, `{k=v}`, an enum constant by its name), any other value as its
   class's name in angle brackets (`<CustomerId>`), and a list met again inside itself as
   `<cycle>`. A message writes at most 1000 values of one value, a map's key counting one, and
   goes 16 levels deep; past either it writes `…`, and reads a list, set or map no further than it
-  writes.
+  writes. The candidates of a `one_of_failed` are written by how many there are,
+  `<issues of 2 candidates>`, without serializing their issues; `Issues.toJsonList()` writes the
+  issues themselves.
 - **A decoder that puts a value it decoded into an issue describes it.** The duplicates
   `unique()` lists, the elements `contains` and `containsAllOf` require, the bounds and value of a
   `TemporalDecoder` over a caller's `Comparable`, a `BigDecimal` of a subclass, and the value
@@ -46,14 +55,16 @@ detailed from the current development cycle onward.
   otherwise (`must not contain duplicates: [CustomerId]`); a string that is not text is named
   `String with an unpaired surrogate`. A set is described as the list of its elements, since two
   of them may be named alike; a value nested deeper than 1000 or holding more than 100,000 values
-  as `value nested deeper than 1000` or `value holding more than 100000 values`. The duplicates
-  of `unique()` hold at most 100,000 values: each is described by itself with an equal share
-  where the whole list does not fit, and past 99,999 duplicates the list keeps the first 99,998
-  and ends with `and N more`.
+  as `value nested deeper than 1000` or `value holding more than 100000 values`, which also names
+  a value whose description takes reading more than 100,000 values, however few the words put in
+  their place. Issues are never a value a decoder found, and a value that holds them is named by
+  its class. The duplicates of `unique()` hold at most 100,000 values: each is described by
+  itself with an equal share where the whole list does not fit, and past 99,999 duplicates the
+  list keeps the first 99,998 and ends with `and N more`; the list is read no further.
   The elements `contains` and `containsAllOf` require are described when the list is found
-  without them, so the issue says the element that was compared, and each element in `missing`
-  is the one `expected` holds for it. They are still compared by their own `equals`, `hashCode`
-  and `compareTo`, as before.
+  without them, so the issue says the element that was compared, and each element is described
+  once: `missing` says it as `expected` does, wherever either list ends in words. They are still
+  compared by their own `equals`, `hashCode` and `compareTo`, as before.
 - **A path segment must be text.** `Path.append` and `Path.of` refuse a string that holds half a
   surrogate pair.
 - **Configuration that is not text is refused when the decoder is made**: a field name, the

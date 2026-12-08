@@ -22,7 +22,9 @@ import java.util.Optional;
  * <p>No other code of a value's class runs. A value that is not of the model, which only a
  * metadata map a caller hands to {@code MessageResolver.interpolate} can hold, is written as its
  * class's name between angle brackets ({@code <CustomerId>}), and a list, set or map met again
- * inside itself as {@code <cycle>}.
+ * inside itself as {@code <cycle>}. The issues of a {@code one_of_failed}'s {@code candidates}
+ * are written by how many candidates there are, {@code <issues of 2 candidates>}: the issues
+ * themselves are what {@code Issues.toJsonList()} writes.
  *
  * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
  * may change or go in any release.
@@ -86,6 +88,9 @@ public final class MessageForm {
                 } else {
                     below("Optional[", optional.get(), "]");
                 }
+            } else if (value instanceof CandidateFailures candidates) {
+                // Read as a list, the candidates would be serialized whole to write even one.
+                out.append("<issues of ").append(candidates.size()).append(" candidates>");
             } else if (value instanceof Collection<?> || value instanceof Map<?, ?>) {
                 held(value);
             } else {

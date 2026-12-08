@@ -110,6 +110,11 @@ public final class CandidateFailures extends AbstractList<Map<String, Object>>
         return given.size();
     }
 
+    @Override
+    public String toString() {
+        return MessageForm.of(this);
+    }
+
     private List<Map<String, Object>> read() {
         List<Map<String, Object>> read = projected;
         if (read == null) {

@@ -20,10 +20,13 @@ import java.util.Map;
  * the size of the tree once per level of nesting; {@link #rebased(Path)} records the prefix instead,
  * and {@link #children()} applies it, one level at a time, when they are read.
  *
+ * <p>Raoh trusts what such a value says of its issues, so the values that may are closed:
+ * {@link CandidateFailures} alone.
+ *
  * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
  * may change or go in any release.
  */
-public interface IssueBearingMeta {
+public sealed interface IssueBearingMeta permits CandidateFailures {
 
     /**
      * The issues this value holds, in order, with any prefix {@link #rebased(Path)} recorded

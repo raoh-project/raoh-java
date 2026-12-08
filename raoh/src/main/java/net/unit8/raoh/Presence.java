@@ -1,5 +1,7 @@
 package net.unit8.raoh;
 
+import java.util.Objects;
+
 /**
  * A tri-state type representing the presence of a field in the input.
  *
@@ -32,5 +34,15 @@ public sealed interface Presence<T> {
      * @param <T>   the type of the value
      * @param value the decoded value
      */
-    record Present<T>(T value) implements Presence<T> {}
+    record Present<T>(T value) implements Presence<T> {
+        /**
+         * The hash code of its value, as an {@link java.util.Optional}'s is.
+         *
+         * @return the hash code of the value
+         */
+        @Override
+        public int hashCode() {
+            return Objects.hashCode(value);
+        }
+    }
 }
