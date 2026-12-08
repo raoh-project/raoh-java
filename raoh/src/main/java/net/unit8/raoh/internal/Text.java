@@ -1,0 +1,124 @@
+package net.unit8.raoh.internal;
+
+import net.unit8.notation199x.ScalarValues;
+import org.jspecify.annotations.Nullable;
+
+import java.util.Collection;
+
+/**
+ * Text as the Raoh Specification defines a string: a sequence of Unicode scalar values.
+ *
+ * <p>A Java {@link String} is a sequence of UTF-16 code units and can hold half a surrogate pair,
+ * which is no scalar value. So a {@code String} is a string of the model only where it holds no
+ * such half, and everything an issue says has to be one: its code, message key, message, path and
+ * metadata. Where a string comes from decides what is done with one that is not text, and this
+ * class is the one place that asks:
+ *
+ * <ul>
+ *   <li>an input that is not text is no string of the input model, and a decoder refuses it as it
+ *       does any other value it does not read;</li>
+ *   <li>a key of an input map that is not text is no member name, and the map is no object of the
+ *       model; it is never put into a path;</li>
+ *   <li>what a caller configures (a field name, a symbol, a message, an issue they build) is refused
+ *       with an {@link IllegalArgumentException} where it is given, through {@link #require}.</li>
+ * </ul>
+ *
+ * <p>A string that is not text is never written with U+FFFD in place of its halves: two different
+ * strings would then read as one.
+ *
+ * <p>Not part of Raoh's API. It is public only so that Raoh's other packages can use it, and it
+ * may change or go in any release.
+ */
+public final class Text {
+
+    /** How a decoder names, as the {@code actual} of a type mismatch, a string that is not text. */
+    public static final String NOT_TEXT = "String with an unpaired surrogate";
+
+    private Text() {}
+
+    /**
+     * Whether {@code s} is a sequence of Unicode scalar values.
+     *
+     * @param s the string
+     * @return {@code true} if it holds no half of a surrogate pair
+     */
+    public static boolean is(String s) {
+        return ScalarValues.halfAPairAt(s) < 0;
+    }
+
+    /**
+     * Returns {@code s}, refusing it where it is not text.
+     *
+     * @param s    the string a caller gave
+     * @param what what the string is, for the exception's message
+     * @return {@code s}
+     * @throws IllegalArgumentException if {@code s} holds half a surrogate pair
+     */
+    public static String require(String s, String what) {
+        int at = ScalarValues.halfAPairAt(s);
+        if (at >= 0) {
+            throw new IllegalArgumentException(
+                    what + " holds half a surrogate pair at index " + at + ", and is no text");
+        }
+        return s;
+    }
+
+    /**
+     * Returns {@code strings}, refusing them where one is not text.
+     *
+     * @param <C>     the collection's type
+     * @param strings the strings a caller gave
+     * @param what    what each string is, for the exception's message
+     * @return {@code strings}
+     * @throws IllegalArgumentException if one of them holds half a surrogate pair
+     */
+    public static <C extends Collection<String>> C requireEach(C strings, String what) {
+        for (String s : strings) {
+            require(s, what);
+        }
+        return strings;
+    }
+
+    /**
+     * What a key of an input map is, where it is no member name of the input model, and
+     * {@code null} where it is one.
+     *
+     * <p>A member name is a {@code String} that is text. Anything else is named by its class, as
+     * the {@code actual} of a type mismatch names an input; a {@code String} that is not text is
+     * named {@link #NOT_TEXT}.
+     *
+     * @param key a key of an input map
+     * @return what the key is, or {@code null} if it is a member name
+     */
+    public static @Nullable String notAName(@Nullable Object key) {
+        if (key instanceof String s) {
+            return is(s) ? null : NOT_TEXT;
+        }
+        return key == null ? "null" : classNameOf(key);
+    }
+
+    /**
+     * The simple name of the class of {@code value}, as the {@code actual} of a type mismatch
+     * names an input of a type no decoder reads.
+     *
+     * <p>The name is the program's: it is used only where it is text and not empty, and otherwise
+     * the value is named {@code Object}.
+     *
+     * @param value the value
+     * @return the name of its class
+     */
+    public static String classNameOf(Object value) {
+        return nameOf(value.getClass());
+    }
+
+    /**
+     * The simple name of {@code type}, as {@link #classNameOf(Object)} gives it.
+     *
+     * @param type the class
+     * @return its name
+     */
+    public static String nameOf(Class<?> type) {
+        String name = type.getSimpleName();
+        return !name.isEmpty() && is(name) ? name : "Object";
+    }
+}

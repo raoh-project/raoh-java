@@ -10,6 +10,104 @@ detailed from the current development cycle onward.
 
 ## [Unreleased]
 
+### Changed
+
+- **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
+  and every string in its metadata must be text, a sequence of Unicode scalar values; a Java
+  string can hold half a surrogate pair, and such a string is refused with an
+  `IllegalArgumentException` when the issue is made. So is a `URI` whose text, or an enum
+  constant whose name, holds one, which the JDK does not refuse either; described, such a value
+  is `URI with an unpaired surrogate`, and a message writes the same words for it. Its metadata holds values of the Raoh
+  Specification's value model alone: `null`, strings, booleans, the boxed numbers, `BigInteger`
+  and `BigDecimal` of exactly those classes, the `java.time` values, `UUID`, `URI`, enum
+  constants, `Presence` and `Optional` values of these, lists, sets and maps of these, and the
+  candidates of a `one_of_failed`. Anything else, a list, set or map that holds itself, a value
+  nested deeper than 1000 or holding more than 100,000 values, and a set or map whose copy would
+  hold fewer elements than it does, such as an `IdentityHashMap` with two equal keys, is refused
+  the same way, at the top of the metadata as at any depth; a `null` key anywhere is refused with
+  a `NullPointerException`. A list, set, map, present `Presence` and present `Optional` is each a
+  level, each value, `null` included, counts one, and values are counted as the copy holds them,
+  so a list shared at two places is kept and counts in both, and a value of 30 lists that each
+  hold the next twice is refused, where it stood for a billion. The candidates of a `one_of_failed` are held only directly under a key, where
+  rebasing and resolving the issue reach them, and not inside an `Optional`, a `Presence` or the
+  metadata of another issue. The copy of the metadata reaches every depth, so changing a list a
+  `refine` metadata function returned no longer changes the issue. An issue made from another
+  issue's metadata, or from a value of it, copies nothing: each list, set and map an issue holds
+  knows how deep it nests and how much it holds, so where it is put is checked without reading
+  it. Making an issue runs no `equals` or `hashCode` of a value its metadata holds: two elements
+  of a set are told apart by an order of Raoh's own, under which values are the same exactly when
+  `equals` says they are equal, and the equality and hash code of an issue's metadata are worked
+  out the same way, so metadata nested 1000 deep is made, compared and serialized on a thread with
+  a small stack. The candidates of a `one_of_failed` are a list there as they are to `equals`:
+  they equal a list, held by an issue or not, of the maps they read as, so equality between them,
+  a JDK list and an issue's copy of that list stays transitive, and their hash code is that
+  list's. Issues whose candidates nest 1000 deep are compared and hashed on a small stack too.
+  No list or map the candidates read as can be changed, at any depth; the issue maps inside them
+  could be. `Issues.toJsonList()` still makes each map of its list for the call, for the caller
+  to change, such as to remove `meta`, and everything below those maps cannot be changed.
+  `Presence.Present#hashCode` is now specified: the hash code of its value, as `Optional`'s is.
+- **Breaking: `Issues.toJsonList()` writes a set in an issue's metadata as a list** of its
+  elements in its order, as it writes a list; it was a JDK set. JSON has no sets, and the
+  metadata is written in JDK lists and maps only.
+- **Breaking: `Issues.toJsonList()` writes a `Presence` and an `Optional` as the Raoh
+  Specification observes them**: `"absent"`, `"null"`, or a map of `present` to the value; `null`,
+  or the value. They were the `Presence` and `Optional` themselves, which a JSON library writes
+  as it sees fit: Jackson wrote both `Absent` and `PresentNull` as `{}`. `Issue.meta()` holds them
+  as they are.
+- **The values `oneOf`, `enumOf` and `discriminate` allow are listed whole in an issue.** The list
+  says what the decoder is, not what an input was, so it is held however many values it has:
+  directly under its key it is exempt from the 100,000-value bound, and anywhere else, inside
+  another value or in the metadata put in another issue, it counts as any list does. It is made
+  once, when the decoder is made, and each issue holds it without copying it. The default
+  message is written from it as `MessageResolver.DEFAULT` writes it, so `issue.message()` and the
+  message resolved later are the same however many values there are; a message writes at most
+  1000 of them.
+- **A message writes a metadata value as Raoh defines, and never by the `toString` of a class of
+  the program's.** `MessageResolver.interpolate` and `MessageResolver.DEFAULT` write a value of
+  the model as before (`[a, b]`, `{k=v}`, an enum constant by its name), any other value as its
+  class's name in angle brackets (`<CustomerId>`), and a list met again inside itself as
+  `<cycle>`. A message writes at most 1000 values of one value, a map's key counting one, and
+  goes 16 levels deep; past either it writes `…`, and reads a list, set or map no further than it
+  writes. The candidates of a `one_of_failed` are written by how many there are,
+  `<issues of 2 candidates>`, without serializing their issues; `Issues.toJsonList()` writes the
+  issues themselves.
+- **A decoder that puts a value it decoded into an issue describes it.** The duplicates
+  `unique()` lists, the elements `contains` and `containsAllOf` require, the bounds and value of a
+  `TemporalDecoder` over a caller's `Comparable`, a `BigDecimal` of a subclass, and the value
+  `oneOf` did not allow are kept where they are values of the model and named by their class
+  otherwise (`must not contain duplicates: [CustomerId]`); a string that is not text is named
+  `String with an unpaired surrogate`. A set is described as the list of its elements, since two
+  of them may be named alike; a value nested deeper than 1000 or holding more than 100,000 values
+  as `value nested deeper than 1000` or `value holding more than 100000 values`, which also names
+  a value whose description takes reading more than 100,000 values, however few the words put in
+  their place. Issues are never a value a decoder found, and a value that holds them is named by
+  its class. The duplicates of `unique()` hold at most 100,000 values: each is described by
+  itself with an equal share where the whole list does not fit, and past 99,999 duplicates the
+  list keeps the first 99,998 and ends with `and N more`; the list is read no further.
+  The elements `contains` and `containsAllOf` require are described when the list is found
+  without them, so the issue says the element that was compared, and each element is described
+  once: `missing` says it as `expected` does, wherever either list ends in words. They are still
+  compared by their own `equals`, `hashCode` and `compareTo`, as before.
+- **A path segment must be text.** `Path.append` and `Path.of` refuse a string that holds half a
+  surrogate pair.
+- **Configuration that is not text is refused when the decoder is made**: a field name, the
+  fields `strict` knows, an allowed value of `StringDecoder.oneOf`, the text `startsWith`,
+  `endsWith` and `includes` look for, the string `literal` expects, the discriminator field and
+  the tags of `discriminate`, and an enum constant's name in `enumOf`. A custom message, and the
+  code and message of `refine`, are checked when an issue is made with them.
+
+### Fixed
+
+- **An input string that is not text no longer reaches a decoded value, a path or an issue.**
+  `string()` of `ObjectDecoders` and `JsonDecoders` reports `type_mismatch` with `actual` `String
+  with an unpaired surrogate`. `JsonDecoders.readTree` refuses a document whose string or member
+  name holds half a surrogate pair, as it refuses a duplicate member name.
+- **A map with a key that names no member is no object.** `map(...)` of `ObjectDecoders`,
+  `MapDecoders` and `JsonDecoders`, and `strict`, report `type_mismatch` at the map's own path
+  when a key is not a string that is text, instead of putting the key into a path. `strict` over
+  a `Map` whose erased type holds a key of another class reported a `ClassCastException`; it
+  reports the same `type_mismatch`, and does not run the decoder it wraps on such a map.
+
 ## [0.9.0] - 2026-10-05
 
 > **Read the Breaking entries under Changed before upgrading.** `pattern()` takes the pattern text

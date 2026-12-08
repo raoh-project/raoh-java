@@ -11,6 +11,9 @@ import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.internal.CandidateFailures;
 import net.unit8.raoh.internal.IssueProvenance;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
+import net.unit8.raoh.internal.Text;
 
 import net.unit8.raoh.decode.combinator.*;
 
@@ -627,7 +630,9 @@ public final class Decoders {
      * a payload with both an unknown field and an invalid known one produces both. The result of
      * {@code dec} is discarded when there is an unknown field. The field names are read before
      * {@code dec} runs, so a {@code dec} that changes a mutable input does not change which fields
-     * are checked.
+     * are checked. An input with a name that is no member name, a key that is no {@code String} or
+     * a string that is not text, is no object: it is a {@link ErrorCodes#TYPE_MISMATCH} at its
+     * path, and {@code dec} does not run on it.
      *
      * <p>A field is reported once, by the innermost {@code strict} that does not know it: a field
      * {@code dec} already reported as unknown at the same path, through a {@code strict} inside it,
@@ -648,16 +653,30 @@ public final class Decoders {
     public static <I extends @Nullable Object, T> Decoder<I, T> strict(
             Decoder<I, T> dec, Set<String> knownFields, InputFields<I> inputFields) {
         // A copy, so changing the set passed in afterwards does not change which fields are known.
-        Set<String> known = new HashSet<>(knownFields);
+        Set<String> known = Text.requireEach(new HashSet<>(knownFields), "a known field");
         return (in, path) -> {
             // The names are read before dec runs: dec may be code of the caller's that changes a
             // mutable input, and strict checks the input it was given. Only reporting waits for dec.
-            List<String> names = new ArrayList<>(inputFields.fieldNames(in));
+            // They are read as objects: a Map whose type was erased can hold a key of any class.
+            List<?> names = new ArrayList<>(inputFields.fieldNames(in));
+            // A name that is no member name of the input model is unknown, but has no path to be
+            // reported at: the input is then no object strict can check, which is said at its path,
+            // and dec, which reads an object, does not run on it.
+            for (Object name : names) {
+                var notAName = Text.notAName(name);
+                if (notAName != null) {
+                    return Result.err(new Issues(List.of(Issue.of(path, ErrorCodes.TYPE_MISMATCH,
+                            MessageKeys.TYPE_MISMATCH_STRING_KEYS,
+                            "expected object with string keys, found " + notAName + " key",
+                            Map.of("expected", "object with string keys", "actual", notAName)))));
+                }
+            }
             var decResult = dec.decode(in, path);
             var reported = decResult instanceof Err<T> err ? unknownFieldsReported(err.issues()) : Set.<Path>of();
 
             var unknown = new ArrayList<Issue>();
-            for (var name : names) {
+            for (Object each : names) {
+                var name = (String) each;
                 var fieldPath = path.append(name);
                 if (!known.contains(name) && !reported.contains(fieldPath)) {
                     unknown.add(Issue.of(fieldPath, ErrorCodes.UNKNOWN_FIELD,
@@ -742,7 +761,7 @@ public final class Decoders {
         // Build lookup table and allowed-list once at decoder construction time.
         var lookup = new HashMap<String, E>();
         for (var c : cls.getEnumConstants()) {
-            var key = asciiLowerCase(c.name());
+            var key = asciiLowerCase(Text.require(c.name(), "an enum constant's name"));
             var previous = lookup.put(key, c);
             if (previous != null) {
                 throw new IllegalArgumentException("enum constants '" + previous.name() + "' and '"
@@ -750,7 +769,7 @@ public final class Decoders {
                         + " are equal under ASCII case-insensitive matching");
             }
         }
-        var allowed = CodePointOrder.sorted(lookup.keySet());
+        var allowed = MetaValues.configured(CodePointOrder.sorted(lookup.keySet()));
         return (in, path) -> {
             var r = stringDec.decode(in, path);
             return switch (r) {
@@ -807,8 +826,12 @@ public final class Decoders {
             String fieldName,
             Decoder<I, String> tagDec,
             Map<String, Decoder<I, ? extends T>> variants) {
+        Text.require(fieldName, "a discriminator field");
         // A copy, so changing the map passed in afterwards does not change the variants.
         Map<String, Decoder<I, ? extends T>> byTag = new HashMap<>(variants);
+        Text.requireEach(byTag.keySet(), "a variant tag");
+        var allowed = MetaValues.configured(CodePointOrder.sorted(byTag.keySet()));
+        var unknownTag = "must be one of " + MessageForm.of(allowed);
         return (in, path) -> {
             var tag = tagDec.decode(in, path);
             return switch (tag) {
@@ -816,10 +839,8 @@ public final class Decoders {
                 case Ok<String> ok -> {
                     var dec = byTag.get(ok.value());
                     if (dec == null) {
-                        var allowed = CodePointOrder.sorted(byTag.keySet());
                         yield Result.fail(path.append(fieldName),
-                                ErrorCodes.NOT_ALLOWED, "must be one of " + allowed,
-                                Map.of("allowed", allowed));
+                                ErrorCodes.NOT_ALLOWED, unknownTag, Map.of("allowed", allowed));
                     }
                     @SuppressWarnings("unchecked")
                     var result = (Result<T>) dec.decode(in, path);
@@ -930,6 +951,7 @@ public final class Decoders {
      */
     public static <I extends @Nullable Object> Decoder<I, String> literal(
             String expected, Decoder<I, String> stringDec, @Nullable String message) {
+        Text.require(expected, "the expected string");
         return (in, path) -> {
             var r = stringDec.decode(in, path);
             return switch (r) {

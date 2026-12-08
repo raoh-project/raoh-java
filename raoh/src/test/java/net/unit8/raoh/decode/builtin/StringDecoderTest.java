@@ -2,6 +2,8 @@ package net.unit8.raoh.decode.builtin;
 
 import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
+import net.unit8.raoh.Result;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -261,11 +263,41 @@ class StringDecoderTest {
         assertEquals(ErrorCodes.INVALID_FORMAT, decodeErr(string().pattern("\\d+"), "\uFF11\uFF12").code());
     }
 
-    /** A value with half a surrogate pair is not text, so no pattern accepts it. */
+    /**
+     * A value with half a surrogate pair is not text, so no pattern accepts it. {@code string()}
+     * refuses such an input before a pattern sees it, so the pattern is reached through a decoder
+     * of strings that passes any string on.
+     */
     @Test
     void patternAcceptsNoValueWithAnUnpairedSurrogate() {
-        assertEquals(ErrorCodes.INVALID_FORMAT, decodeErr(string().pattern("[^a]"), "\uD83D").code());
-        assertEquals("\uD83D\uDE00", decodeOk(string().pattern("[^a]"), "\uD83D\uDE00"));
+        var anyString = new StringDecoder<@Nullable Object>((in, path) -> Result.ok((String) in));
+        assertEquals(ErrorCodes.INVALID_FORMAT, decodeErr(anyString.pattern("[^a]"), "\uD83D").code());
+        assertEquals("\uD83D\uDE00", decodeOk(anyString.pattern("[^a]"), "\uD83D\uDE00"));
+    }
+
+    /** {@code string()} reads no string with half a surrogate pair, and says what it found in words. */
+    @Test
+    void stringRefusesAValueWithAnUnpairedSurrogate() {
+        var issue = decodeErr(string(), "a\uD83D");
+        assertEquals(ErrorCodes.TYPE_MISMATCH, issue.code());
+        assertEquals("String with an unpaired surrogate", issue.meta().get("actual"));
+    }
+
+    /** {@code oneOf} names a string that is not text rather than echoing it into its issue. */
+    @Test
+    void oneOfDescribesAValueThatIsNoText() {
+        var anyString = new StringDecoder<@Nullable Object>((in, path) -> Result.ok((String) in));
+        var issue = decodeErr(anyString.oneOf("a", "b"), "\uDE00");
+        assertEquals(ErrorCodes.NOT_ALLOWED, issue.code());
+        assertEquals("String with an unpaired surrogate", issue.meta().get("actual"));
+    }
+
+    @Test
+    void configurationThatIsNoTextIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> string().oneOf("a", "\uD83D"));
+        assertThrows(IllegalArgumentException.class, () -> string().startsWith("\uD83D"));
+        assertThrows(IllegalArgumentException.class, () -> string().endsWith("\uDE00"));
+        assertThrows(IllegalArgumentException.class, () -> string().includes("x\uD83D"));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package net.unit8.raoh;
 
 import net.unit8.raoh.internal.IssueBearingMeta;
+import net.unit8.raoh.internal.MetaValues;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
@@ -113,7 +114,9 @@ final class IssueTree {
 
     /**
      * The issues as {@link Issues#toJsonList()} writes them: plain lists, maps and scalars, with
-     * each value that holds issues replaced by its serialized form.
+     * each value that holds issues replaced by its serialized form. No list or map in it can be
+     * changed, at any depth: the candidates of a {@code one_of_failed} keep what they read as,
+     * and their equality and hash code are that list's.
      *
      * @param issues the issues
      * @return the serialized issues
@@ -122,20 +125,24 @@ final class IssueTree {
         return fold(issues, new Fold<Map<String, Object>, List<Map<String, Object>>>() {
             @Override
             public Map<String, Object> issue(Issue issue, List<Below<List<Map<String, Object>>>> below) {
-                Map<String, Object> meta = issue.meta();
+                // The metadata as plain JDK lists, sets and maps, so that whatever serializes it
+                // needs to know no class of Raoh's.
+                @SuppressWarnings("unchecked")
+                var plain = (Map<String, Object>) MetaValues.plain(issue.meta());
+                Map<String, Object> meta = plain;
                 if (!below.isEmpty()) {
-                    var plain = new LinkedHashMap<String, Object>(meta);
+                    var withBelow = new LinkedHashMap<String, Object>(plain);
                     for (Below<List<Map<String, Object>>> nested : below) {
-                        plain.put(nested.key(), nested.value().project(nested.made()));
+                        withBelow.put(nested.key(), nested.value().project(nested.made()));
                     }
-                    meta = Collections.unmodifiableMap(plain);
+                    meta = Collections.unmodifiableMap(withBelow);
                 }
                 var m = new LinkedHashMap<String, Object>();
                 m.put("path", issue.path().toJsonPointer());
                 m.put("code", issue.code());
                 m.put("message", issue.message());
                 m.put("meta", meta);
-                return m;
+                return Collections.unmodifiableMap(m);
             }
 
             @Override

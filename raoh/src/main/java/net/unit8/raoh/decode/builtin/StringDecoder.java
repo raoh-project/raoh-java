@@ -9,6 +9,9 @@ import net.unit8.notation199x.pattern.PatternRead;
 import net.unit8.notation199x.pattern.StringPattern;
 import net.unit8.raoh.decode.Decoder;
 import net.unit8.raoh.internal.DecimalConversion;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
+import net.unit8.raoh.internal.Text;
 import net.unit8.raoh.CodePointOrder;
 import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
@@ -256,16 +259,19 @@ public final class StringDecoder<I extends @Nullable Object> implements Decoder<
      * @throws NullPointerException     if {@code allowed} or one of its values is {@code null}
      */
     public StringDecoder<I> oneOf(Collection<? extends String> allowed, @Nullable String message) {
-        var values = List.<String>copyOf(allowed);
+        var values = Text.requireEach(List.<String>copyOf(allowed), "an allowed value");
         var allowedSet = Set.copyOf(values);
         if (allowedSet.size() != values.size()) {
             throw new IllegalArgumentException("the allowed values must be distinct: " + values);
         }
-        var sortedAllowed = CodePointOrder.sorted(allowedSet);
-        var defaultMessage = String.format(Locale.ROOT, "must be one of %s", sortedAllowed);
+        var shown = MetaValues.configured(CodePointOrder.sorted(allowedSet));
+        var defaultMessage = "must be one of " + MessageForm.of(shown);
         return chain((value, path) -> {
             if (!allowedSet.contains(value)) {
-                var meta = Map.<String, Object>of("allowed", sortedAllowed, "actual", value);
+                // The decoder below this one may be any decoder of strings, so the string is
+                // described: one that is no text is named, not echoed.
+                var meta = Map.<String, Object>of("allowed", shown,
+                        "actual", Objects.requireNonNull(MetaValues.describe(value)));
                 return Result.failWith(path, ErrorCodes.NOT_ALLOWED, message, defaultMessage, meta);
             }
             return Result.ok(value);
@@ -420,6 +426,7 @@ public final class StringDecoder<I extends @Nullable Object> implements Decoder<
      * @return a new decoder that fails with {@link ErrorCodes#INVALID_FORMAT} if the prefix is absent
      */
     public StringDecoder<I> startsWith(String prefix, @Nullable String message) {
+        Text.require(prefix, "a prefix");
         return chain((value, path) -> {
             if (!value.startsWith(prefix)) {
                 var meta = Map.<String, Object>of("prefix", prefix);
@@ -448,6 +455,7 @@ public final class StringDecoder<I extends @Nullable Object> implements Decoder<
      * @return a new decoder that fails with {@link ErrorCodes#INVALID_FORMAT} if the suffix is absent
      */
     public StringDecoder<I> endsWith(String suffix, @Nullable String message) {
+        Text.require(suffix, "a suffix");
         return chain((value, path) -> {
             if (!value.endsWith(suffix)) {
                 var meta = Map.<String, Object>of("suffix", suffix);
@@ -476,6 +484,7 @@ public final class StringDecoder<I extends @Nullable Object> implements Decoder<
      * @return a new decoder that fails with {@link ErrorCodes#INVALID_FORMAT} if the substring is absent
      */
     public StringDecoder<I> includes(String substring, @Nullable String message) {
+        Text.require(substring, "a substring");
         return chain((value, path) -> {
             if (!value.contains(substring)) {
                 var meta = Map.<String, Object>of("substring", substring);

@@ -1,6 +1,7 @@
 package net.unit8.raoh.json;
 
 import net.unit8.raoh.internal.DecimalConversion;
+import net.unit8.raoh.internal.Text;
 import org.jspecify.annotations.Nullable;
 import tools.jackson.core.JsonParser;
 import tools.jackson.core.JsonToken;
@@ -132,7 +133,7 @@ final class JsonTreeReader {
                 }
                 case PROPERTY_NAME -> {
                     Open object = open.element();
-                    String name = parser.currentName();
+                    String name = text(parser, parser.currentName(), "A member name");
                     if (((ObjectNode) object.node).has(name)) {
                         throw new StreamReadException(parser, "Duplicate member name \"" + quoted(name) + "\"");
                     }
@@ -141,7 +142,7 @@ final class JsonTreeReader {
                     continue;
                 }
                 case END_OBJECT, END_ARRAY -> value = open.pop().node;
-                case VALUE_STRING -> value = StringNode.valueOf(parser.getString());
+                case VALUE_STRING -> value = StringNode.valueOf(text(parser, parser.getString(), "A string"));
                 case VALUE_NUMBER_INT -> value = integer(parser);
                 case VALUE_NUMBER_FLOAT -> value = decimal(parser);
                 case VALUE_TRUE -> value = BooleanNode.TRUE;
@@ -160,6 +161,18 @@ final class JsonTreeReader {
             }
             token = next(parser);
         }
+    }
+
+    /**
+     * Refuses a string that is no text. JSON can write half a surrogate pair as a backslash-u
+     * escape, and Jackson reads it as given; a JSON text that holds one is no input of the model
+     * (I-JSON, RFC 7493, section 2.1), as one with two members of the same name is not.
+     */
+    private static String text(JsonParser parser, String s, String what) {
+        if (!Text.is(s)) {
+            throw new StreamReadException(parser, what + " holds half a surrogate pair, and is no text");
+        }
+        return s;
     }
 
     private static JsonToken next(JsonParser parser) {

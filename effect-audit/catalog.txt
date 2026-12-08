@@ -39,12 +39,15 @@ java.lang.Class#getName():java.lang.String
 java.lang.Class#getSimpleName():java.lang.String
 java.lang.Class#hashCode():int
 java.lang.Class#toString():java.lang.String
+java.lang.ClassValue#<init>()
 java.lang.Double#compare(double,double):int
 java.lang.Double#doubleValue():double
 java.lang.Double#isFinite(double):boolean
 java.lang.Double#isInfinite():boolean
 java.lang.Double#valueOf(double):java.lang.Double
+java.lang.Enum#getDeclaringClass():java.lang.Class  -- final
 java.lang.Enum#name():java.lang.String
+java.lang.Enum#ordinal():int  -- final
 java.lang.Float#compare(float,float):int
 java.lang.Float#floatValue():float
 java.lang.Float#isFinite(float):boolean
@@ -56,15 +59,20 @@ java.lang.IllegalStateException#<init>(java.lang.String)
 java.lang.Integer#compare(int,int):int
 java.lang.Integer#intValue():int
 java.lang.Integer#parseInt(java.lang.String):int
+java.lang.Integer#signum(int):int
 java.lang.Integer#valueOf(int):java.lang.Integer
+java.lang.Long#compare(long,long):int
 java.lang.Long#longValue():long
 java.lang.Long#parseLong(java.lang.String):long
 java.lang.Long#valueOf(long):java.lang.Long
 java.lang.MatchException#<init>(java.lang.String,java.lang.Throwable)  -- stores the cause; calls nothing on it
+java.lang.RuntimeException#<init>(java.lang.String,java.lang.Throwable,boolean,boolean)  -- stores the message and cause; calls nothing on them
 java.lang.Math#max(int,int):int
 java.lang.Math#min(long,long):long
+java.lang.NullPointerException#<init>(java.lang.String)
 java.lang.Object#<init>()
 java.lang.Object#getClass():java.lang.Class
+java.lang.Object[]#clone():java.lang.Object  -- copies the array; calls nothing on the elements
 java.lang.Record#<init>()
 java.lang.Short#shortValue():short
 java.lang.String#<init>(char[])  -- copies the array; a char[] has no caller-supplied code
@@ -89,6 +97,7 @@ java.lang.String#toString():java.lang.String
 java.lang.String#valueOf(int):java.lang.String
 java.lang.StringBuilder#<init>()
 java.lang.StringBuilder#append(char):java.lang.StringBuilder
+java.lang.StringBuilder#append(int):java.lang.StringBuilder
 java.lang.StringBuilder#append(java.lang.String):java.lang.StringBuilder
 java.lang.StringBuilder#toString():java.lang.String
 java.lang.System#arraycopy(java.lang.Object,int,java.lang.Object,int,int):void  -- copies array elements; calls none of their methods
@@ -124,11 +133,18 @@ java.time.LocalTime#toString():java.lang.String
 java.time.OffsetDateTime#of(java.time.LocalDateTime,java.time.ZoneOffset):java.time.OffsetDateTime
 java.time.OffsetDateTime#timeLineOrder():java.util.Comparator
 java.time.OffsetDateTime#toString():java.lang.String
+java.time.Period#getDays():int
+java.time.Period#getMonths():int
+java.time.Period#getYears():int
 java.time.ZoneOffset#UTC:java.time.ZoneOffset
 java.util.AbstractList#<init>()
+java.util.AbstractMap#<init>()
+java.util.AbstractSet#<init>()
+java.util.Arrays#asList(java.lang.Object[]):java.util.List  -- wraps the array; calls nothing on the elements
 java.util.ArrayDeque#<init>()
 java.util.ArrayList#<init>()
 java.util.ArrayList#<init>(int)
+java.util.Collections#singletonMap(java.lang.Object,java.lang.Object):java.util.Map  -- stores the key and value; calls nothing on them
 java.util.Collections#unmodifiableList(java.util.List):java.util.List  -- wraps the list; checks its class and calls none of its methods
 java.util.Collections#unmodifiableMap(java.util.Map):java.util.Map  -- wraps the map; checks its class and calls none of its methods
 java.util.Collections#unmodifiableSet(java.util.Set):java.util.Set  -- wraps the set; checks its class and calls none of its methods
@@ -140,6 +156,7 @@ java.util.HashSet#<init>(int)
 java.util.LinkedHashMap#<init>()
 java.util.LinkedHashMap#<init>(int)
 java.util.LinkedHashMap#newLinkedHashMap(int):java.util.LinkedHashMap
+java.util.LinkedHashSet#newLinkedHashSet(int):java.util.LinkedHashSet
 java.util.LinkedHashSet#<init>()
 java.util.List#of():java.util.List
 java.util.List#of(java.lang.Object):java.util.List  -- stores the element; calls nothing on it
@@ -147,19 +164,25 @@ java.util.List#of(java.lang.Object[]):java.util.List  -- copies the array and nu
 java.util.Locale#ROOT:java.util.Locale
 java.util.Locale#equals(java.lang.Object):boolean  -- checks instanceof Locale before reading the argument
 java.util.Map#of():java.util.Map
+java.util.IdentityHashMap#<init>()
 java.util.Objects#checkIndex(int,int):int
 java.util.Objects#requireNonNull(java.lang.Object):java.lang.Object  -- null-checks; calls nothing on the argument
 java.util.Objects#requireNonNull(java.lang.Object,java.lang.String):java.lang.Object  -- null-checks; calls nothing on the argument
 java.util.Optional#empty():java.util.Optional
+java.util.Optional#get():java.lang.Object  -- returns the value; calls nothing on it
 java.util.Optional#isEmpty():boolean
 java.util.Optional#of(java.lang.Object):java.util.Optional  -- stores the value; calls nothing on it
+java.util.Optional#ofNullable(java.lang.Object):java.util.Optional  -- stores the value; calls nothing on it
 java.util.Optional#orElse(java.lang.Object):java.lang.Object  -- returns the value or the argument; calls nothing on either
 java.util.ResourceBundle$Control#FORMAT_PROPERTIES:java.util.List
 java.util.Set#of():java.util.Set
+java.util.TreeMap#<init>()
 java.util.UUID#fromString(java.lang.String):java.util.UUID
 java.util.UUID#toString():java.lang.String
 java.util.concurrent.atomic.AtomicInteger#<init>(int)
 java.util.concurrent.atomic.AtomicInteger#compareAndSet(int,int):boolean  -- final
+java.util.concurrent.atomic.AtomicLong#<init>()
+java.util.concurrent.atomic.AtomicLong#getAndIncrement():long  -- final
 java.util.regex.Matcher#quoteReplacement(java.lang.String):java.lang.String
 java.util.regex.Pattern#compile(java.lang.String):java.util.regex.Pattern
 java.util.regex.Pattern#pattern():java.lang.String
@@ -173,6 +196,7 @@ net.unit8.notation199x.Normalization$Form#NFKC:net.unit8.notation199x.Normalizat
 net.unit8.notation199x.Normalization$Form#NFKD:net.unit8.notation199x.Normalization$Form
 net.unit8.notation199x.ScalarValues#compare(java.lang.String,java.lang.String):int
 net.unit8.notation199x.ScalarValues#count(java.lang.String):long
+net.unit8.notation199x.ScalarValues#halfAPairAt(java.lang.String):int
 net.unit8.notation199x.TemporalText#refusal(net.unit8.notation199x.TemporalText$Kind,java.lang.String):java.util.Optional
 net.unit8.notation199x.TemporalText$Kind#DATE:net.unit8.notation199x.TemporalText$Kind
 net.unit8.notation199x.TemporalText$Kind#DATETIME:net.unit8.notation199x.TemporalText$Kind
@@ -241,6 +265,7 @@ java.lang.String#toLowerCase(java.util.Locale):java.lang.String
 
 [DELEGATED]
 java.lang.Class#getEnumConstants():java.lang.Object[]  -- initializes the enum class it is called on
+java.lang.ClassValue#get(java.lang.Class):java.lang.Object  -- calls the receiver's computeValue()
 java.lang.Comparable#compareTo(java.lang.Object):int
 java.lang.Object#equals(java.lang.Object):boolean
 java.lang.Object#hashCode():int
@@ -249,6 +274,7 @@ java.lang.String#contains(java.lang.CharSequence):boolean  -- calls the argument
 java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String  -- the locale is explicit, but it converts each argument with its toString() or formatTo()
 java.lang.String#replace(java.lang.CharSequence,java.lang.CharSequence):java.lang.String  -- calls the arguments' toString()
 java.lang.String#valueOf(java.lang.Object):java.lang.String  -- converts the argument with its toString()
+java.lang.StringBuilder#append(java.lang.Object):java.lang.StringBuilder  -- converts the argument with its toString()
 java.lang.Throwable#toString():java.lang.String
 java.math.BigDecimal#<init>(java.math.BigInteger)  -- reads a BigInteger, whose methods a subclass can override
 java.math.BigDecimal#<init>(java.math.BigInteger,int)  -- reads a BigInteger, whose methods a subclass can override
@@ -280,8 +306,12 @@ java.time.LocalDate#parse(java.lang.CharSequence):java.time.LocalDate  -- reads 
 java.time.LocalDateTime#parse(java.lang.CharSequence):java.time.LocalDateTime  -- reads the CharSequence argument
 java.time.LocalTime#parse(java.lang.CharSequence):java.time.LocalTime  -- reads the CharSequence argument
 java.time.OffsetDateTime#parse(java.lang.CharSequence):java.time.OffsetDateTime  -- reads the CharSequence argument
+java.util.AbstractList#equals(java.lang.Object):boolean  -- calls the elements' equals()
+java.util.AbstractMap#equals(java.lang.Object):boolean  -- calls the values' equals()
+java.util.AbstractSet#equals(java.lang.Object):boolean  -- calls the elements' hashCode() and equals()
 java.util.ArrayDeque#element():java.lang.Object
 java.util.ArrayDeque#peek():java.lang.Object
+java.util.ArrayDeque#poll():java.lang.Object
 java.util.ArrayDeque#pop():java.lang.Object
 java.util.ArrayDeque#push(java.lang.Object):void
 java.util.ArrayList#<init>(java.util.Collection)  -- calls the argument's toArray()
@@ -289,9 +319,15 @@ java.util.ArrayList#add(java.lang.Object):boolean
 java.util.ArrayList#addAll(java.util.Collection):boolean
 java.util.ArrayList#get(int):java.lang.Object
 java.util.ArrayList#isEmpty():boolean
+java.util.ArrayList#iterator():java.util.Iterator
 java.util.ArrayList#size():int
+java.util.ArrayList#toArray():java.lang.Object[]
+java.util.Arrays#sort(java.lang.Object[]):void  -- orders the elements with their compareTo()
+java.util.Arrays#sort(java.lang.Object[],java.util.Comparator):void  -- calls the comparator
 java.util.Collection#iterator():java.util.Iterator
+java.util.Collection#size():int
 java.util.Collection#stream():java.util.stream.Stream
+java.util.Collections#newSetFromMap(java.util.Map):java.util.Set  -- calls the map's own methods
 java.util.Collections#reverse(java.util.List):void  -- calls the list's own methods
 java.util.Comparator#compare(java.lang.Object,java.lang.Object):int
 java.util.HashMap#<init>(java.util.Map)  -- iterates the argument's entries and calls each key's hashCode() and equals()
@@ -303,12 +339,14 @@ java.util.HashSet#<init>(java.util.Collection)  -- iterates the argument and cal
 java.util.HashSet#add(java.lang.Object):boolean
 java.util.HashSet#addAll(java.util.Collection):boolean
 java.util.HashSet#contains(java.lang.Object):boolean
+java.util.IdentityHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
 java.util.Iterator#hasNext():boolean
 java.util.Iterator#next():java.lang.Object
 java.util.LinkedHashMap#<init>(java.util.Map)  -- iterates the argument's entries
 java.util.LinkedHashMap#get(java.lang.Object):java.lang.Object
 java.util.LinkedHashMap#keySet():java.util.Set
 java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
+java.util.LinkedHashMap#size():int
 java.util.LinkedHashSet#<init>(java.util.Collection)  -- iterates the argument and calls each element's hashCode() and equals()
 java.util.LinkedHashSet#add(java.lang.Object):boolean
 java.util.List#add(java.lang.Object):boolean
@@ -319,8 +357,10 @@ java.util.List#get(int):java.lang.Object
 java.util.List#hashCode():int
 java.util.List#isEmpty():boolean
 java.util.List#iterator():java.util.Iterator
+java.util.List#remove(int):java.lang.Object
 java.util.List#size():int
 java.util.List#stream():java.util.stream.Stream
+java.util.List#toArray():java.lang.Object[]
 java.util.List#toString():java.lang.String
 java.util.Map#containsKey(java.lang.Object):boolean
 java.util.Map#entrySet():java.util.Set
@@ -339,6 +379,7 @@ java.util.Map#toString():java.lang.String
 java.util.Map#values():java.util.Collection
 java.util.Map$Entry#getKey():java.lang.Object
 java.util.Map$Entry#getValue():java.lang.Object
+java.util.Objects#hashCode(java.lang.Object):int  -- calls the argument's hashCode()
 java.util.Optional#equals(java.lang.Object):boolean  -- calls the value's equals()
 java.util.Optional#hashCode():int  -- calls the value's hashCode()
 java.util.Optional#toString():java.lang.String  -- converts the value with its toString()
@@ -346,6 +387,7 @@ java.util.PropertyResourceBundle#handleGetObject(java.lang.String):java.lang.Obj
 java.util.ResourceBundle#getLocale():java.util.Locale
 java.util.ResourceBundle$Control#getCandidateLocales(java.lang.String,java.util.Locale):java.util.List
 java.util.ResourceBundle$Control#getNoFallbackControl(java.util.List):java.util.ResourceBundle$Control  -- reads the list argument
+java.util.Set#add(java.lang.Object):boolean
 java.util.Set#contains(java.lang.Object):boolean
 java.util.Set#containsAll(java.util.Collection):boolean
 java.util.Set#copyOf(java.util.Collection):java.util.Set  -- calls the argument's toArray() and each element's hashCode() and equals()
@@ -354,10 +396,14 @@ java.util.Set#hashCode():int
 java.util.Set#iterator():java.util.Iterator
 java.util.Set#of(java.lang.Object):java.util.Set  -- calls the element's hashCode()
 java.util.Set#of(java.lang.Object[]):java.util.Set  -- calls the elements' hashCode() and equals()
+java.util.Set#remove(java.lang.Object):boolean
 java.util.Set#size():int
 java.util.Set#stream():java.util.stream.Stream
+java.util.Set#toArray(java.lang.Object[]):java.lang.Object[]
 java.util.Set#toString():java.lang.String
 java.util.TreeMap#<init>(java.util.Map)  -- iterates the argument's entries and orders the keys with their compareTo()
+java.util.TreeMap#put(java.lang.Object,java.lang.Object):java.lang.Object  -- orders the key with its compareTo()
+java.util.TreeMap#size():int
 java.util.TreeSet#<init>(java.util.Collection)  -- iterates the argument and orders the elements with their compareTo()
 java.util.function.BiFunction#apply(java.lang.Object,java.lang.Object):java.lang.Object
 java.util.function.Function#apply(java.lang.Object):java.lang.Object

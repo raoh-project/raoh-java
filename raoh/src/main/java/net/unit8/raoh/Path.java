@@ -1,5 +1,6 @@
 package net.unit8.raoh;
 
+import net.unit8.raoh.internal.Text;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
@@ -34,6 +35,7 @@ public final class Path {
      * @param first the first segment (e.g., a field name)
      * @param rest  additional segments
      * @return a path with all segments appended to root
+     * @throws IllegalArgumentException if a segment holds half a surrogate pair
      */
     public static Path of(String first, String... rest) {
         Path p = ROOT.append(first);
@@ -44,13 +46,18 @@ public final class Path {
     }
 
     /**
-     * Appends a segment to this path in O(1).
+     * Appends a segment to this path, in time that does not grow with the path's depth.
+     *
+     * <p>A segment is a member name or an index, and is text: a sequence of Unicode scalar
+     * values, which a JSON Pointer and every other form of a path can write. A string that holds
+     * half a surrogate pair names no member of an input, and is refused.
      *
      * @param segment the segment to append (e.g., a field name or array index)
      * @return a new path with the segment appended
+     * @throws IllegalArgumentException if {@code segment} holds half a surrogate pair
      */
     public Path append(String segment) {
-        return new Path(this, segment);
+        return new Path(this, Text.require(segment, "a path segment"));
     }
 
     /**
@@ -62,7 +69,8 @@ public final class Path {
     public Path append(Path other) {
         var result = this;
         for (var seg : other.segments()) {
-            result = result.append(seg);
+            // The other path's segments were checked when it was made.
+            result = new Path(result, seg);
         }
         return result;
     }

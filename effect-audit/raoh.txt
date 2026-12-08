@@ -86,6 +86,12 @@ net.unit8.raoh.IssueTree#holdsIssues -> java.util.Iterator#next():java.lang.Obje
 net.unit8.raoh.IssueTree#holdsIssues -> java.util.Map#values():java.util.Collection
 net.unit8.raoh.IssueTree#map -> java.util.List#get(int):java.lang.Object
 net.unit8.raoh.IssueTree#map -> java.util.List#isEmpty():boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.Issues#toJsonList -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.Issues#toJsonList -> java.util.LinkedHashMap#<init>(java.util.Map)
+net.unit8.raoh.Issues#toJsonList -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.Issues#toJsonList -> java.util.List#size():int
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#hasNext():boolean
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.IssueTree#project -> java.util.LinkedHashMap#<init>(java.util.Map)
@@ -185,10 +191,9 @@ net.unit8.raoh.decode.builtin.IntDecoder#oneOf -> java.util.TreeSet#<init>(java.
 net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.ArrayList#add(java.lang.Object):boolean
 net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.ArrayList#isEmpty():boolean
 net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.HashSet#contains(java.lang.Object):boolean
-net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.Iterator#hasNext():boolean
-net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.List#get(int):java.lang.Object
 net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.List#isEmpty():boolean
-net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.util.List#size():int
 net.unit8.raoh.decode.builtin.ListDecoder#unique -> java.util.ArrayList#<init>(java.util.Collection)
 net.unit8.raoh.decode.builtin.ListDecoder#unique -> java.util.HashSet#add(java.lang.Object):boolean
 net.unit8.raoh.decode.builtin.ListDecoder#unique -> java.util.LinkedHashSet#add(java.lang.Object):boolean
@@ -247,6 +252,117 @@ net.unit8.raoh.internal.DecimalConversion#toBigDecimal -> java.math.BigInteger#n
 net.unit8.raoh.internal.IssueProvenance$UnknownMembers#fromUnknownMembers -> java.util.List#size():int
 net.unit8.raoh.internal.IssueProvenance$UnknownMembers#get -> java.util.List#get(int):java.lang.Object
 net.unit8.raoh.internal.IssueProvenance$UnknownMembers#size -> java.util.List#size():int
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#remove(int):java.lang.Object
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#size():int
+net.unit8.raoh.internal.MetaValues#<clinit> -> java.util.Set#of(java.lang.Object[]):java.util.Set
+net.unit8.raoh.internal.MetaValues#byKey -> java.util.Arrays#sort(java.lang.Object[]):void
+net.unit8.raoh.internal.MetaValues#configured -> java.util.List#toArray():java.lang.Object[]
+net.unit8.raoh.internal.MetaValues#byKey -> java.util.Map#get(java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues#byKey -> java.util.Map#keySet():java.util.Set
+net.unit8.raoh.internal.MetaValues#byKey -> java.util.Set#toArray(java.lang.Object[]):java.lang.Object[]
+net.unit8.raoh.internal.MetaValues#isScalar -> java.util.Set#contains(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues#owned -> java.util.TreeMap#size():int
+net.unit8.raoh.internal.MetaValues#plain -> java.util.ArrayDeque#element():java.lang.Object
+net.unit8.raoh.internal.MetaValues#plain -> java.util.ArrayDeque#peek():java.lang.Object
+net.unit8.raoh.internal.MetaValues#plain -> java.util.ArrayDeque#pop():java.lang.Object
+net.unit8.raoh.internal.MetaValues#plainStep -> java.util.ArrayDeque#push(java.lang.Object):void
+net.unit8.raoh.internal.MetaValues$Copy#<init> -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Copy#made -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Copy#next -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Copy#observed -> java.util.ArrayList#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.ArrayList#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.ArrayList#size():int
+net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Each#at -> java.util.List#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Each#at -> java.util.List#size():int
+net.unit8.raoh.internal.MetaValues$Each#list -> java.util.List#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#containsKey -> java.util.Map#containsKey(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$IssueMeta#entrySet -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$IssueMeta#get -> java.util.Map#get(java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#hashOfEntries -> java.util.Set#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Map#size():int
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues$IssueMeta#ordered -> java.util.Set#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$IssueMeta#size -> java.util.Map#size():int
+net.unit8.raoh.internal.MetaValues$Order#<clinit> -> java.util.Map#size():int
+net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#poll():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#compare -> java.util.ArrayDeque#push(java.lang.Object):void
+net.unit8.raoh.internal.MetaValues$Order#hashOfParts -> java.util.ArrayDeque#poll():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#hashOfParts -> java.util.ArrayDeque#push(java.lang.Object):void
+net.unit8.raoh.internal.MetaValues$Order#kindOf -> java.util.Map#get(java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#scalarKinds -> java.util.IdentityHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#scalarKinds -> java.util.List#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#scalarKinds -> java.util.List#size():int
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues$OwnedMap#<init> -> java.util.Set#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$OwnedMap#entrySet -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$OwnedMap#size -> java.util.Map#size():int
+net.unit8.raoh.internal.MetaValues$OwnedSet#iterator -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Walk#enter -> java.util.ArrayDeque#push(java.lang.Object):void
+net.unit8.raoh.internal.MetaValues$Walk#enter -> java.util.Collections#newSetFromMap(java.util.Map):java.util.Set
+net.unit8.raoh.internal.MetaValues$Walk#enter -> java.util.Set#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Walk#enter -> java.util.Set#contains(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.ArrayList#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.ArrayList#size():int
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.ArrayList#toArray():java.lang.Object[]
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.Arrays#sort(java.lang.Object[],java.util.Comparator):void
+net.unit8.raoh.internal.MetaValues$Walk#finish -> java.util.LinkedHashMap#size():int
+net.unit8.raoh.internal.MetaValues$Walk#leave -> java.util.Set#remove(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.ArrayDeque#element():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.ArrayDeque#peek():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.ArrayDeque#pop():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Where#toString -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Where#toString -> java.util.ArrayList#get(int):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Where#toString -> java.util.ArrayList#size():int
+
+[reads a list, set or map of an issue's metadata, or one a decoder made, through its own interface, as a decoder reads an input: its size, its iteration, its entries; no toString, equals or hashCode of an element runs]
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Collection#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Order#partsOf -> java.util.List#toArray():java.lang.Object[]
+net.unit8.raoh.internal.MetaValues$Order$Hashing#<init> -> java.util.List#toArray():java.lang.Object[]
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MessageForm$Form#held -> java.util.Set#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues#plain -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$Copy#<init> -> java.util.Collection#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Copy#<init> -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues$Copy#<init> -> java.util.Set#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Copy#next -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Copy#next -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Copy#next -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Walk#run -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Each#of -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues$Each#of -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues$Each#of -> java.util.List#iterator():java.util.Iterator
+net.unit8.raoh.internal.MetaValues$Each#of -> java.util.List#size():int
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Map#entrySet():java.util.Set
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Map$Entry#getKey():java.lang.Object
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Map$Entry#getValue():java.lang.Object
+net.unit8.raoh.internal.MetaValues#owned -> java.util.Set#iterator():java.util.Iterator
 
 [the receiver is a JDK constant such as BigInteger.TEN, so its class is exactly the JDK class; the arguments are numbers Raoh built or took from the decoded value and the configured bound]
 net.unit8.raoh.decode.builtin.DecimalDecoder#isMultiple -> java.math.BigInteger#modPow(java.math.BigInteger,java.math.BigInteger):java.math.BigInteger
@@ -298,6 +414,9 @@ net.unit8.raoh.decode.Decoders#strict -> java.util.ArrayList#<init>(java.util.Co
 net.unit8.raoh.decode.combinator.NamedCombinePart#declaredFields -> java.util.Set#of(java.lang.Object):java.util.Set
 net.unit8.raoh.encode.MapEncoders#discriminate -> java.util.Map#forEach(java.util.function.BiConsumer):void
 net.unit8.raoh.encode.MapEncoders#discriminate -> java.util.Map#size():int
+net.unit8.raoh.internal.Text#requireEach -> java.util.Collection#iterator():java.util.Iterator
+net.unit8.raoh.internal.Text#requireEach -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.internal.Text#requireEach -> java.util.Iterator#next():java.lang.Object
 
 [runs a function, predicate or supplier the caller configured]
 net.unit8.raoh.Result#flatMap -> java.util.function.Function#apply(java.lang.Object):java.lang.Object
@@ -359,44 +478,35 @@ net.unit8.raoh.encode.PropertyEncoder#ofNullable -> java.util.function.Function#
 net.unit8.raoh.encode.PropertyEncoder#ofOptional -> java.util.function.Function#apply(java.lang.Object):java.lang.Object
 net.unit8.raoh.encode.PropertyEncoder#ofPresence -> java.util.function.Function#apply(java.lang.Object):java.lang.Object
 
-[turns configured bounds and decoded values into message text]
-net.unit8.raoh.MessageResolver#<initializer> -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.MessageResolver#byCode -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
+[writes a value of the value model into a message; MetaValues.isScalar matched its class exactly with getClass(), so its toString is the JDK's own]
+net.unit8.raoh.internal.MetaValues#textOf -> java.lang.Object#toString():java.lang.String
+
+[a value's own toString, or an exception that says what the caller configured wrongly, writes what the caller gave; neither is an issue nor the message of one]
 net.unit8.raoh.Ok#toString -> java.lang.String#valueOf(java.lang.Object):java.lang.String
-net.unit8.raoh.Placeholders#fill -> java.lang.String#valueOf(java.lang.Object):java.lang.String
-net.unit8.raoh.decode.Decoders#discriminate -> java.lang.String#valueOf(java.lang.Object):java.lang.String
+net.unit8.raoh.encode.MapEncoders#discriminate -> java.lang.String#valueOf(java.lang.Object):java.lang.String
+
+[turns numbers, booleans and strings of the JDK's own final classes, or lists Raoh built of them, into message text]
 net.unit8.raoh.decode.builtin.BoolDecoder#booleanConstraint -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.DecimalDecoder#max -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.DecimalDecoder#min -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.DecimalDecoder#multipleOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.DecimalDecoder#range -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.DecimalDecoder#scale -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.DoubleDecoder#max -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.DoubleDecoder#min -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.DoubleDecoder#oneOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.DoubleDecoder#oneOf -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 net.unit8.raoh.decode.builtin.DoubleDecoder#range -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.FloatDecoder#max -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.FloatDecoder#min -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.FloatDecoder#oneOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.FloatDecoder#oneOf -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 net.unit8.raoh.decode.builtin.FloatDecoder#range -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.IntDecoder#max -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.IntDecoder#min -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.IntDecoder#multipleOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.IntDecoder#oneOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.IntDecoder#oneOf -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 net.unit8.raoh.decode.builtin.IntDecoder#range -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.ListDecoder#contains -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.ListDecoder#containsAllOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.ListDecoder#fixedSize -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.ListDecoder#maxSize -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.ListDecoder#minSize -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.ListDecoder#unique -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.LongDecoder#max -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.LongDecoder#min -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.LongDecoder#multipleOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.LongDecoder#oneOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.LongDecoder#oneOf -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 net.unit8.raoh.decode.builtin.LongDecoder#range -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.RecordDecoder#fixedSize -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
@@ -407,17 +517,14 @@ net.unit8.raoh.decode.builtin.StringDecoder#fixedLength -> java.lang.String#form
 net.unit8.raoh.decode.builtin.StringDecoder#includes -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.StringDecoder#maxLength -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.StringDecoder#minLength -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.StringDecoder#oneOf -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
 net.unit8.raoh.decode.builtin.StringDecoder#oneOf -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 net.unit8.raoh.decode.builtin.StringDecoder#startsWith -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.TemporalDecoder#after -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.TemporalDecoder#before -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.decode.builtin.TemporalDecoder#between -> java.lang.String#format(java.util.Locale,java.lang.String,java.lang.Object[]):java.lang.String
-net.unit8.raoh.encode.MapEncoders#discriminate -> java.lang.String#valueOf(java.lang.Object):java.lang.String
 
 [builds a map whose keys are String constants]
 net.unit8.raoh.decode.Decoders#discriminate -> java.util.Map#of(java.lang.Object,java.lang.Object):java.util.Map
 net.unit8.raoh.decode.Decoders#enumOf -> java.util.Map#of(java.lang.Object,java.lang.Object):java.util.Map
+net.unit8.raoh.decode.Decoders#strict -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
+net.unit8.raoh.decode.ObjectDecoders#allowBlankBase -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
 net.unit8.raoh.decode.Decoders#literal -> java.util.Map#of(java.lang.Object,java.lang.Object):java.util.Map
 net.unit8.raoh.decode.Decoders#oneOf -> java.util.Map#of(java.lang.Object,java.lang.Object):java.util.Map
 net.unit8.raoh.decode.Decoders#strict -> java.util.Map#of(java.lang.Object,java.lang.Object):java.util.Map
@@ -524,8 +631,25 @@ net.unit8.raoh.decode.builtin.TemporalText#instant -> java.time.Instant#parse(ja
 net.unit8.raoh.decode.builtin.TemporalText#offsetDateTime -> java.time.OffsetDateTime#parse(java.lang.CharSequence):java.time.OffsetDateTime
 net.unit8.raoh.decode.builtin.TemporalText#time -> java.time.LocalTime#parse(java.lang.CharSequence):java.time.LocalTime
 
-[an issue copies the metadata map it is given into key order; it reads the entries, and the keys are Strings, so ordering them runs no caller-defined comparison]
-net.unit8.raoh.Issue#<init> -> java.util.TreeMap#<init>(java.util.Map)
+[tells apart, or works out the hash code of, values an issue's metadata holds: a value of a JDK final class that MetaValues.isScalar matched exactly with getClass() by that class's own compareTo, equals and hashCode, a list, set or map Raoh holds by the hash code it keeps, and the JDK lists and maps the issues of a one_of_failed read as by their parts, walked with a stack of its own]
+net.unit8.raoh.internal.MetaValues$Order#enums -> java.lang.ClassValue#get(java.lang.Class):java.lang.Object
+net.unit8.raoh.internal.MetaValues$Order#hashOf -> java.lang.Object#hashCode():int
+net.unit8.raoh.internal.MetaValues$Order#hashOfParts -> java.lang.Object#hashCode():int
+net.unit8.raoh.internal.MetaValues$Order$Hashing#take -> java.util.Objects#hashCode(java.lang.Object):int
+net.unit8.raoh.internal.MetaValues$Order#same -> java.lang.Object#hashCode():int
+net.unit8.raoh.internal.MetaValues$Order#scalars -> java.lang.Comparable#compareTo(java.lang.Object):int
+net.unit8.raoh.internal.MetaValues$Order#scalars -> java.math.BigDecimal#compareTo(java.math.BigDecimal):int
+net.unit8.raoh.internal.MetaValues$Order#scalars -> java.math.BigDecimal#scale():int
+
+[compares a list, set or map an issue's metadata holds with one that is not Raoh's, by the equality every list, set or map has; the caller asked for it]
+net.unit8.raoh.internal.CandidateFailures#equals -> java.util.AbstractList#equals(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$IssueMeta#equals -> java.util.AbstractMap#equals(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$OwnedList#equals -> java.util.AbstractList#equals(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$OwnedMap#equals -> java.util.AbstractMap#equals(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$OwnedSet#equals -> java.util.AbstractSet#equals(java.lang.Object):boolean
+
+[an issue keeps its own copy of the metadata it is given, ordered by key; the keys are Strings, so ordering them runs no caller-defined comparison]
+net.unit8.raoh.internal.MetaValues#owned -> java.util.TreeMap#put(java.lang.Object,java.lang.Object):java.lang.Object
 
 [a record's generated equals, hashCode and toString use its components' own]
 net.unit8.raoh.Issue#equals -> java.util.Map#equals(java.lang.Object):boolean
@@ -537,7 +661,7 @@ net.unit8.raoh.Issues#toString -> java.util.List#toString():java.lang.String
 net.unit8.raoh.Ok#equals -> java.lang.Object#equals(java.lang.Object):boolean
 net.unit8.raoh.Ok#hashCode -> java.lang.Object#hashCode():int
 net.unit8.raoh.Presence$Present#equals -> java.lang.Object#equals(java.lang.Object):boolean
-net.unit8.raoh.Presence$Present#hashCode -> java.lang.Object#hashCode():int
+net.unit8.raoh.Presence$Present#hashCode -> java.util.Objects#hashCode(java.lang.Object):int
 net.unit8.raoh.Presence$Present#toString -> java.lang.Object#toString():java.lang.String
 net.unit8.raoh.decode.Decoders$Variant#equals -> java.lang.Object#equals(java.lang.Object):boolean
 net.unit8.raoh.decode.Decoders$Variant#hashCode -> java.lang.Object#hashCode():int
@@ -631,8 +755,8 @@ net.unit8.raoh.encode.MapEncoders$Variant#hashCode -> java.lang.Object#hashCode(
 net.unit8.raoh.encode.MapEncoders$Variant#toString -> java.lang.Object#toString():java.lang.String
 
 [a message resolver reads the issue it is given]
-net.unit8.raoh.MessageResolver#<initializer> -> java.util.Map#get(java.lang.Object):java.lang.Object
 net.unit8.raoh.MessageResolver#byCode -> java.util.Map#get(java.lang.Object):java.lang.Object
+net.unit8.raoh.MessageResolver#form -> java.util.Map#get(java.lang.Object):java.lang.Object
 net.unit8.raoh.MessageResolver#interpolateFully -> java.util.Map#keySet():java.util.Set
 net.unit8.raoh.MessageResolver#interpolateFully -> java.util.Set#containsAll(java.util.Collection):boolean
 net.unit8.raoh.Placeholders#fill -> java.util.Map#containsKey(java.lang.Object):boolean

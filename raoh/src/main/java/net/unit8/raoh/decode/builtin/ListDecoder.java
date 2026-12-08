@@ -5,6 +5,8 @@ import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
@@ -174,11 +176,16 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
      */
     public ListDecoder<I, T> contains(@NonNull T element, @Nullable String message) {
         Objects.requireNonNull(element, "element must not be null");
+        // The element is compared as its class says (equals), and described as Raoh says: a
+        // value outside the value model is named by its class, not by its toString. It is
+        // described when the list is found without it, so the issue says the element that was
+        // compared, as it was then.
         return chain((value, path) -> {
             if (!value.contains(element)) {
-                var meta = Map.<String, Object>of("expected", element);
+                var expected = Objects.requireNonNull(MetaValues.describe(element));
+                var meta = Map.<String, Object>of("expected", expected);
                 return Result.failWith(path, ErrorCodes.MISSING_ELEMENT, message,
-                        String.format(Locale.ROOT, "must contain %s", element), meta);
+                        "must contain " + MessageForm.of(expected), meta);
             }
             return Result.ok(value);
         });
@@ -224,17 +231,21 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
         if (required.isEmpty()) throw new IllegalArgumentException("elements must not be empty");
         return chain((value, path) -> {
             var valueSet = new HashSet<>(value);
-            var missing = new ArrayList<T>();
-            for (var e : required) {
-                if (!valueSet.contains(e)) {
-                    missing.add(e);
+            var missingAt = new ArrayList<Integer>();
+            for (int i = 0; i < required.size(); i++) {
+                if (!valueSet.contains(required.get(i))) {
+                    missingAt.add(i);
                 }
             }
-            if (!missing.isEmpty()) {
-                var missingList = List.copyOf(missing);
-                var meta = Map.<String, Object>of("expected", required, "missing", missingList);
+            if (!missingAt.isEmpty()) {
+                // Described when they are found missing, as they were compared, and once: a
+                // missing element is said as expected says it, wherever the lists end in words.
+                var each = MetaValues.describeEach(required);
+                var expected = each.all();
+                var missingList = each.at(missingAt);
+                var meta = Map.<String, Object>of("expected", expected, "missing", missingList);
                 return Result.failWith(path, ErrorCodes.MISSING_ELEMENTS, message,
-                        String.format(Locale.ROOT, "must contain all of %s (missing: %s)", required, missingList),
+                        "must contain all of " + MessageForm.of(expected) + " (missing: " + MessageForm.of(missingList) + ")",
                         meta);
             }
             return Result.ok(value);
@@ -269,10 +280,12 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
                 }
             }
             if (duplicates != null) {
-                var duplicatesList = Collections.unmodifiableList(new ArrayList<>(duplicates));
+                // The duplicates are what the element decoder made, which may be any value: they
+                // are described, not written by their toString.
+                var duplicatesList = MetaValues.describeEach(new ArrayList<>(duplicates)).all();
                 var meta = Map.<String, Object>of("duplicates", duplicatesList);
                 return Result.failWith(path, ErrorCodes.DUPLICATE_ELEMENT, message,
-                        String.format(Locale.ROOT, "must not contain duplicates: %s", duplicatesList), meta);
+                        "must not contain duplicates: " + MessageForm.of(duplicatesList), meta);
             }
             return Result.ok(value);
         });

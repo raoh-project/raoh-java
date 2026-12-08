@@ -1,5 +1,6 @@
 package net.unit8.raoh;
 
+import net.unit8.raoh.internal.MessageForm;
 import org.jspecify.annotations.Nullable;
 
 import java.util.Locale;
@@ -83,8 +84,10 @@ public interface MessageResolver {
     /**
      * Replaces named placeholders in a message template with values from the meta map.
      *
-     * <p>Each {@code {key}} occurrence in {@code template} is replaced by the string
-     * representation of the corresponding value in {@code meta}.
+     * <p>Each {@code {key}} occurrence in {@code template} is replaced by the message form of the
+     * corresponding value in {@code meta}: a value of the model as Raoh writes it (a list as
+     * {@code [a, b]}, an enum constant by its name), and any other value as its class's name
+     * between angle brackets, since no {@code toString} of a class of the program's is called.
      * For example, a template {@code "must be at least {min} characters"} with
      * {@code meta = {"min": 3}} produces {@code "must be at least 3 characters"}.
      *
@@ -151,10 +154,10 @@ public interface MessageResolver {
                 case MessageKeys.OUT_OF_RANGE_NEGATIVE     -> "must be negative";
                 case MessageKeys.OUT_OF_RANGE_NON_NEGATIVE -> "must be non-negative";
                 case MessageKeys.OUT_OF_RANGE_NON_POSITIVE -> "must be non-positive";
-                case MessageKeys.OUT_OF_RANGE_BEFORE  -> String.format(Locale.ROOT, "must be before %s", meta.get("before"));
-                case MessageKeys.OUT_OF_RANGE_AFTER   -> String.format(Locale.ROOT, "must be after %s", meta.get("after"));
+                case MessageKeys.OUT_OF_RANGE_BEFORE  -> "must be before " + form(meta, "before");
+                case MessageKeys.OUT_OF_RANGE_AFTER   -> "must be after " + form(meta, "after");
                 case MessageKeys.OUT_OF_RANGE_BETWEEN ->
-                        String.format(Locale.ROOT, "must be between %s and %s", meta.get("from"), meta.get("to"));
+                        "must be between " + form(meta, "from") + " and " + form(meta, "to");
                 case MessageKeys.TOO_SMALL_NONEMPTY   -> "must not be empty";
                 case MessageKeys.INVALID_FORMAT_EMAIL -> "not a valid email";
                 case MessageKeys.INVALID_FORMAT_URL   -> "not a valid URL";
@@ -165,9 +168,9 @@ public interface MessageResolver {
                 case MessageKeys.INVALID_FORMAT_IPV6  -> "not a valid IPv6 address";
                 case MessageKeys.INVALID_FORMAT_ULID  -> "not a valid ULID";
                 case MessageKeys.INVALID_FORMAT_CUID  -> "not a valid CUID";
-                case MessageKeys.INVALID_FORMAT_STARTS_WITH -> String.format(Locale.ROOT, "must start with \"%s\"", meta.get("prefix"));
-                case MessageKeys.INVALID_FORMAT_ENDS_WITH   -> String.format(Locale.ROOT, "must end with \"%s\"", meta.get("suffix"));
-                case MessageKeys.INVALID_FORMAT_INCLUDES    -> String.format(Locale.ROOT, "must include \"%s\"", meta.get("substring"));
+                case MessageKeys.INVALID_FORMAT_STARTS_WITH -> "must start with \"" + form(meta, "prefix") + "\"";
+                case MessageKeys.INVALID_FORMAT_ENDS_WITH   -> "must end with \"" + form(meta, "suffix") + "\"";
+                case MessageKeys.INVALID_FORMAT_INCLUDES    -> "must include \"" + form(meta, "substring") + "\"";
                 case MessageKeys.INVALID_FORMAT_ENUM, MessageKeys.INVALID_FORMAT_LITERAL -> "invalid value";
                 case MessageKeys.INVALID_FORMAT_INSTANT -> "not a valid ISO 8601 instant";
                 case MessageKeys.INVALID_FORMAT_DATE    -> "not a valid ISO-8601 date (e.g., 2024-01-15)";
@@ -177,9 +180,9 @@ public interface MessageResolver {
                 case MessageKeys.INVALID_FORMAT_OFFSET_DATE_TIME ->
                         "not a valid ISO-8601 offset date-time (e.g., 2024-01-15T10:30:00+09:00)";
                 case MessageKeys.TYPE_MISMATCH_STRING_KEYS ->
-                        String.format(Locale.ROOT, "expected object with string keys, found %s key", meta.get("actual"));
+                        "expected object with string keys, found " + form(meta, "actual") + " key";
                 case MessageKeys.TYPE_MISMATCH_NUMERIC_RANGE ->
-                        String.format(Locale.ROOT, "value is outside the %s range", meta.get("expected"));
+                        "value is outside the " + form(meta, "expected") + " range";
                 default -> resolve(issue.code(), meta);
             };
         }
@@ -206,33 +209,46 @@ public interface MessageResolver {
         return switch (code) {
             case ErrorCodes.REQUIRED        -> "is required";
             case ErrorCodes.BLANK           -> "must not be blank";
-            case ErrorCodes.TOO_SHORT       -> String.format(Locale.ROOT, "must be at least %s characters", meta.get("min"));
-            case ErrorCodes.TOO_LONG        -> String.format(Locale.ROOT, "must be at most %s characters", meta.get("max"));
+            case ErrorCodes.TOO_SHORT       -> "must be at least " + form(meta, "min") + " characters";
+            case ErrorCodes.TOO_LONG        -> "must be at most " + form(meta, "max") + " characters";
             case ErrorCodes.OUT_OF_RANGE    -> {
                 var min = meta.get("min");
                 var max = meta.get("max");
-                if (min != null && max != null) yield String.format(Locale.ROOT, "must be between %s and %s", min, max);
-                if (min != null) yield String.format(Locale.ROOT, "must be at least %s", min);
-                if (max != null) yield String.format(Locale.ROOT, "must be at most %s", max);
+                if (min != null && max != null) yield "must be between " + MessageForm.of(min) + " and " + MessageForm.of(max);
+                if (min != null) yield "must be at least " + MessageForm.of(min);
+                if (max != null) yield "must be at most " + MessageForm.of(max);
                 yield "out of range";
             }
-            case ErrorCodes.INVALID_LENGTH  -> String.format(Locale.ROOT, "must be exactly %s characters", meta.get("expected"));
+            case ErrorCodes.INVALID_LENGTH  -> "must be exactly " + form(meta, "expected") + " characters";
             case ErrorCodes.INVALID_FORMAT  -> "invalid format";
-            case ErrorCodes.TYPE_MISMATCH   -> String.format(Locale.ROOT, "expected %s", meta.get("expected"));
-            case ErrorCodes.INVALID_VALUE   -> String.format(Locale.ROOT, "must be %s", meta.get("expected"));
-            case ErrorCodes.TOO_SMALL       -> String.format(Locale.ROOT, "must have at least %s elements", meta.get("min"));
-            case ErrorCodes.TOO_BIG         -> String.format(Locale.ROOT, "must have at most %s elements", meta.get("max"));
-            case ErrorCodes.INVALID_SIZE    -> String.format(Locale.ROOT, "must have exactly %s elements", meta.get("expected"));
-            case ErrorCodes.NOT_MULTIPLE_OF -> String.format(Locale.ROOT, "must be a multiple of %s", meta.get("divisor"));
-            case ErrorCodes.MISSING_ELEMENT  -> String.format(Locale.ROOT, "must contain %s", meta.get("expected"));
-            case ErrorCodes.MISSING_ELEMENTS -> String.format(Locale.ROOT, "must contain all of %s (missing: %s)", meta.get("expected"), meta.get("missing"));
-            case ErrorCodes.DUPLICATE_ELEMENT -> String.format(Locale.ROOT, "must not contain duplicates: %s", meta.get("duplicates"));
-            case ErrorCodes.NOT_ALLOWED     -> String.format(Locale.ROOT, "must be one of %s", meta.get("allowed"));
+            case ErrorCodes.TYPE_MISMATCH   -> "expected " + form(meta, "expected");
+            case ErrorCodes.INVALID_VALUE   -> "must be " + form(meta, "expected");
+            case ErrorCodes.TOO_SMALL       -> "must have at least " + form(meta, "min") + " elements";
+            case ErrorCodes.TOO_BIG         -> "must have at most " + form(meta, "max") + " elements";
+            case ErrorCodes.INVALID_SIZE    -> "must have exactly " + form(meta, "expected") + " elements";
+            case ErrorCodes.NOT_MULTIPLE_OF -> "must be a multiple of " + form(meta, "divisor");
+            case ErrorCodes.MISSING_ELEMENT  -> "must contain " + form(meta, "expected");
+            case ErrorCodes.MISSING_ELEMENTS ->
+                    "must contain all of " + form(meta, "expected") + " (missing: " + form(meta, "missing") + ")";
+            case ErrorCodes.DUPLICATE_ELEMENT -> "must not contain duplicates: " + form(meta, "duplicates");
+            case ErrorCodes.NOT_ALLOWED     -> "must be one of " + form(meta, "allowed");
             case ErrorCodes.ONE_OF_FAILED   -> "no variant matched";
             case ErrorCodes.UNKNOWN_FIELD   -> "unknown field";
-            case ErrorCodes.INVALID_SCALE   -> String.format(Locale.ROOT, "too many decimal places (max %s)", meta.get("maxScale"));
+            case ErrorCodes.INVALID_SCALE   -> "too many decimal places (max " + form(meta, "maxScale") + ")";
             case ErrorCodes.MISSING_FIELD   -> "field is missing";
             default -> "validation failed: " + code;
         };
+    }
+
+    /**
+     * The metadata value under {@code key} in its message form: what Raoh writes of a value of
+     * the model, with no {@code toString} of a class of the program's.
+     *
+     * @param meta the metadata
+     * @param key  the key
+     * @return the value's message form
+     */
+    private static String form(Map<String, Object> meta, String key) {
+        return MessageForm.of(meta.get(key));
     }
 }

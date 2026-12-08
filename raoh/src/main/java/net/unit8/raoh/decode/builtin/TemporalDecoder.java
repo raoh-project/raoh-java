@@ -5,11 +5,12 @@ import net.unit8.raoh.ErrorCodes;
 import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
+import net.unit8.raoh.internal.MessageForm;
+import net.unit8.raoh.internal.MetaValues;
 
 import org.jspecify.annotations.Nullable;
 
 import java.util.Comparator;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiFunction;
@@ -101,11 +102,13 @@ public final class TemporalDecoder<I extends @Nullable Object, T extends Compara
      * @return a new decoder with the constraint applied
      */
     public TemporalDecoder<I, T> before(T bound, @Nullable String message) {
+        var described = described(bound);
+        var defaultMessage = "must be before " + MessageForm.of(described);
         return chain((value, path) -> {
             if (order.compare(value, bound) >= 0) {
-                var meta = Map.<String, Object>of("before", bound, "actual", value);
+                var meta = Map.<String, Object>of("before", described, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_BEFORE,
-                        message, String.format(Locale.ROOT, "must be before %s", bound), meta);
+                        message, defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -129,11 +132,13 @@ public final class TemporalDecoder<I extends @Nullable Object, T extends Compara
      * @return a new decoder with the constraint applied
      */
     public TemporalDecoder<I, T> after(T bound, @Nullable String message) {
+        var described = described(bound);
+        var defaultMessage = "must be after " + MessageForm.of(described);
         return chain((value, path) -> {
             if (order.compare(value, bound) <= 0) {
-                var meta = Map.<String, Object>of("after", bound, "actual", value);
+                var meta = Map.<String, Object>of("after", described, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_AFTER,
-                        message, String.format(Locale.ROOT, "must be after %s", bound), meta);
+                        message, defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -161,15 +166,18 @@ public final class TemporalDecoder<I extends @Nullable Object, T extends Compara
      * @throws IllegalArgumentException if {@code from} is after {@code to} in this decoder's order
      */
     public TemporalDecoder<I, T> between(T from, T to, @Nullable String message) {
+        var fromDescribed = described(from);
+        var toDescribed = described(to);
         if (order.compare(from, to) > 0) {
-            throw new IllegalArgumentException(
-                    String.format(Locale.ROOT, "from (%s) must not be greater than to (%s)", from, to));
+            throw new IllegalArgumentException("from (" + MessageForm.of(fromDescribed)
+                    + ") must not be greater than to (" + MessageForm.of(toDescribed) + ")");
         }
+        var defaultMessage = "must be between " + MessageForm.of(fromDescribed) + " and " + MessageForm.of(toDescribed);
         return chain((value, path) -> {
             if (order.compare(value, from) < 0 || order.compare(value, to) > 0) {
-                var meta = Map.<String, Object>of("from", from, "to", to, "actual", value);
+                var meta = Map.<String, Object>of("from", fromDescribed, "to", toDescribed, "actual", described(value));
                 return Result.failWith(path, ErrorCodes.OUT_OF_RANGE, MessageKeys.OUT_OF_RANGE_BETWEEN,
-                        message, String.format(Locale.ROOT, "must be between %s and %s", from, to), meta);
+                        message, defaultMessage, meta);
             }
             return Result.ok(value);
         });
@@ -209,6 +217,15 @@ public final class TemporalDecoder<I extends @Nullable Object, T extends Compara
     public TemporalDecoder<I, T> refine(Predicate<? super T> ok,
                                         BiFunction<? super T, ? super Path, ? extends Result<T>> onFail) {
         return chain((value, path) -> ok.test(value) ? Result.ok(value) : onFail.apply(value, path));
+    }
+
+    /**
+     * A bound or a decoded value as an issue holds it. The java.time values Raoh decodes are
+     * values of the model and are kept as they are; any other {@link Comparable} a caller decodes
+     * into is compared as its class says, and named by its class rather than by its toString.
+     */
+    private static Object described(Object value) {
+        return Objects.requireNonNull(MetaValues.describe(value));
     }
 
     private TemporalDecoder<I, T> chain(Decoder<T, T> constraint) {

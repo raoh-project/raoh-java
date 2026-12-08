@@ -7,6 +7,7 @@ import net.unit8.raoh.MessageKeys;
 import net.unit8.raoh.Ok;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
+import net.unit8.raoh.internal.Text;
 
 import net.unit8.raoh.decode.builtin.BoolDecoder;
 import net.unit8.raoh.decode.builtin.DecimalDecoder;
@@ -82,7 +83,9 @@ public final class ObjectDecoders {
                 return Result.fail(path, ErrorCodes.REQUIRED, "is required");
             }
             if (in instanceof String s) {
-                return Result.ok(s);
+                // A String is a string of the input model only where it is text.
+                return Text.is(s) ? Result.ok(s) : Result.fail(path, ErrorCodes.TYPE_MISMATCH, "expected string",
+                        Map.of("expected", "string", "actual", Text.NOT_TEXT));
             }
             return typeMismatch(path, "string", in);
         };
@@ -461,7 +464,7 @@ public final class ObjectDecoders {
 
     private static <T> Result<T> typeMismatch(Path path, String expected, Object actual) {
         return Result.fail(path, ErrorCodes.TYPE_MISMATCH, "expected " + expected,
-                Map.of("expected", expected, "actual", actual.getClass().getSimpleName()));
+                Map.of("expected", expected, "actual", Text.classNameOf(actual)));
     }
 
     // --- nullable / list / map ---
@@ -616,16 +619,18 @@ public final class ObjectDecoders {
     }
 
     /**
-     * Names the type of the first key of {@code map} that is not a {@link String}, or returns
-     * {@code null} if every key is one. Every key is checked: a map is a {@code Map<String, ?>} only if all of
-     * them are, and the first key says nothing about the rest.
+     * Names the first key of {@code map} that is no member name — not a {@link String}, or one that
+     * is not text — or returns {@code null} if every key is one. Every key is checked: a map is an
+     * object of the input model only if all of them are, and the first key says nothing about the
+     * rest. A key that is no name never reaches a path.
      *
      * <p>{@code MapDecoders.nested()} applies the same check at the same boundary.
      */
     private static @Nullable String nonStringKeyType(Map<?, ?> map) {
         for (var key : map.keySet()) {
-            if (!(key instanceof String)) {
-                return key == null ? "null" : key.getClass().getSimpleName();
+            var notAName = Text.notAName(key);
+            if (notAName != null) {
+                return notAName;
             }
         }
         return null;

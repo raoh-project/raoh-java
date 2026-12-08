@@ -4,6 +4,7 @@ import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.decode.Decoder;
 import net.unit8.raoh.decode.InputFields;
+import net.unit8.raoh.internal.Text;
 
 import java.util.Optional;
 import java.util.Set;
@@ -23,6 +24,10 @@ import java.util.Set;
  */
 record NamedCombinePart<I, T>(String name, Decoder<I, T> decoder, Optional<InputFields<I>> inputFields)
         implements CombinePart<I, T>, CombinePartMetadata<I> {
+
+    NamedCombinePart {
+        Text.require(name, "a field name");
+    }
 
     @Override
     public Result<T> decode(I input, Path path) {
