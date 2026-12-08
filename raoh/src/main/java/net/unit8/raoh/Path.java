@@ -87,8 +87,23 @@ public final class Path {
      * @return a new combined path
      */
     public Path append(Path other) {
+        // A rebased issue appends its path once per level it is passed up, so the segments are
+        // read off the other path into an array of their exact number, with no list made.
+        int count = 0;
+        for (var cur = other; cur.parent != null; cur = cur.parent) {
+            count++;
+        }
+        var heads = new String[count];
+        int i = count;
+        for (var cur = other; cur.parent != null; cur = cur.parent) {
+            // Only the root has no head, and the walk stops before it.
+            String head = cur.head;
+            if (head != null) {
+                heads[--i] = head;
+            }
+        }
         var result = this;
-        for (var seg : other.segments()) {
+        for (var seg : heads) {
             // The other path's segments were checked when it was made.
             result = new Path(result, seg, lazyDepth);
         }
@@ -184,11 +199,34 @@ public final class Path {
     public boolean equals(@Nullable Object o) {
         if (this == o) return true;
         if (!(o instanceof Path other)) return false;
-        return segments().equals(other.segments());
+        // Both chains are walked from the last segment; a node they share ends the walk, since
+        // everything above it is the same.
+        Path a = this;
+        Path b = other;
+        while (a.parent != null && b.parent != null) {
+            if (a == b) return true;
+            String ha = a.head;
+            if (ha == null || !ha.equals(b.head)) return false;
+            a = a.parent;
+            b = b.parent;
+        }
+        return a.parent == null && b.parent == null;
     }
 
+    /**
+     * The hash code of {@link #segments()}, worked out from the chain without making the list.
+     */
     @Override
     public int hashCode() {
-        return segments().hashCode();
+        // List.hashCode is 31^n plus each segment's hash times 31 to the number of segments after
+        // it; walking from the last segment, that power is the one built up so far.
+        int hash = 0;
+        int power = 1;
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
+            String h = cur.head;
+            hash += power * (h == null ? 0 : h.hashCode());
+            power *= 31;
+        }
+        return hash + power;
     }
 }

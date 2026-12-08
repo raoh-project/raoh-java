@@ -28,6 +28,10 @@ class PathTest {
         Path fromOf = Path.of("orders", "items", "0");
         Path fromAppend = Path.ROOT.append("orders").append("items").append("0");
         assertEquals(fromAppend, fromOf);
+        assertEquals(fromOf.segments().hashCode(), fromAppend.hashCode());
+        assertNotEquals(Path.of("items", "0"), fromOf);
+        assertNotEquals(fromOf, Path.of("items", "0"));
+        assertEquals(fromOf, Path.of("orders").append(Path.of("items", "0")));
     }
 
     @Test

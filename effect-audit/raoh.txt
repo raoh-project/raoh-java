@@ -137,11 +137,6 @@ net.unit8.raoh.Issues#rebase -> java.util.stream.Stream#toList():java.util.List
 net.unit8.raoh.Issues#resolve -> java.util.List#stream():java.util.stream.Stream
 net.unit8.raoh.Issues#resolve -> java.util.stream.Stream#map(java.util.function.Function):java.util.stream.Stream
 net.unit8.raoh.Issues#resolve -> java.util.stream.Stream#toList():java.util.List
-net.unit8.raoh.Path#append -> java.util.Iterator#hasNext():boolean
-net.unit8.raoh.Path#append -> java.util.Iterator#next():java.lang.Object
-net.unit8.raoh.Path#append -> java.util.List#iterator():java.util.Iterator
-net.unit8.raoh.Path#equals -> java.util.List#equals(java.lang.Object):boolean
-net.unit8.raoh.Path#hashCode -> java.util.List#hashCode():int
 net.unit8.raoh.Path#segments -> java.util.ArrayList#add(java.lang.Object):boolean
 net.unit8.raoh.Path#segments -> java.util.Collections#reverse(java.util.List):void
 net.unit8.raoh.Path#toJsonPointer -> java.util.Iterator#hasNext():boolean
