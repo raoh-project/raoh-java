@@ -49,14 +49,19 @@ detailed from the current development cycle onward.
 - **Breaking: `Issues.toJsonList()` writes a set in an issue's metadata as a list** of its
   elements in its order, as it writes a list; it was a JDK set. JSON has no sets, and the
   metadata is written in JDK lists and maps only.
-- **The values `oneOf`, `enumOf` and `discriminate` allow are listed in an issue as far as it can
-  hold them.** The decoder compares with every value it allows, however many; the `allowed` list
-  of its issue holds at most 100,000 values, and past 99,999 values it keeps the first 99,998 in
-  their order and ends with `and N more`. This is Raoh Java's own: the Raoh Specification's
-  `allowed` lists every value. The list is made once, when the decoder is made, and each issue
-  holds it without copying it. The default message is written from that list as
-  `MessageResolver.DEFAULT` writes it, so `issue.message()` and the message resolved later are
-  the same however many values there are.
+- **Breaking: `Issues.toJsonList()` writes a `Presence` and an `Optional` as the Raoh
+  Specification observes them**: `"absent"`, `"null"`, or a map of `present` to the value; `null`,
+  or the value. They were the `Presence` and `Optional` themselves, which a JSON library writes
+  as it sees fit: Jackson wrote both `Absent` and `PresentNull` as `{}`. `Issue.meta()` holds them
+  as they are.
+- **The values `oneOf`, `enumOf` and `discriminate` allow are listed whole in an issue.** The list
+  says what the decoder is, not what an input was, so it is held however many values it has:
+  directly under its key it is exempt from the 100,000-value bound, and anywhere else, inside
+  another value or in the metadata put in another issue, it counts as any list does. It is made
+  once, when the decoder is made, and each issue holds it without copying it. The default
+  message is written from it as `MessageResolver.DEFAULT` writes it, so `issue.message()` and the
+  message resolved later are the same however many values there are; a message writes at most
+  1000 of them.
 - **A message writes a metadata value as Raoh defines, and never by the `toString` of a class of
   the program's.** `MessageResolver.interpolate` and `MessageResolver.DEFAULT` write a value of
   the model as before (`[a, b]`, `{k=v}`, an enum constant by its name), any other value as its

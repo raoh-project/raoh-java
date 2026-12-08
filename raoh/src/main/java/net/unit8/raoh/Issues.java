@@ -173,7 +173,10 @@ public record Issues(List<Issue> asList) {
      *
      * <p>An issue that holds other issues in its metadata, such as a {@code one_of_failed}
      * issue's {@code candidates}, has them written the same way inside its {@code meta}, so the
-     * result is made of lists, maps and scalars only, however deep the issues go.
+     * result is made of lists, maps and scalars only, however deep the issues go. A set in the
+     * metadata is written as a list, and a {@code Presence} and an {@code Optional} as the Raoh
+     * Specification observes them: {@code "absent"}, {@code "null"} or a map of {@code present}
+     * to the value; {@code null} or the value.
      *
      * <p>Each map of the list is made for this call, and the caller may change it, such as to
      * remove {@code meta}. The list, and everything a map holds, cannot be changed: the

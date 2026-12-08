@@ -54,6 +54,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p>A value under one key of the metadata nests at most {@value #DEPTH} deep and holds at most
  * {@value #SIZE} values, counted as its copy holds them: a list held in two places counts in
  * both, so that a value of a few dozen lists that share each other cannot stand for a billion.
+ * The one value held past that bound is the list of values a decoder is made with
+ * ({@link #configured(List)}), directly under a key: no input makes it larger, and anywhere else
+ * it counts as any list does.
  * Each list, set, map, present {@link Presence} and present {@link Optional} is a level, and each
  * value, the containers and {@code null} included, counts one. The issues a {@code one_of_failed}
  * lists are held only as a metadata value of their own, directly under its key: that is where
@@ -203,6 +206,14 @@ public final class MetaValues {
                 size = saturated(size + 1);
                 continue;
             }
+            if (value instanceof OwnedList list && list.configured) {
+                // What a decoder is made with, held whole; its count goes into the metadata's, so
+                // the metadata put elsewhere is bound by all of it.
+                copy.put(key, value);
+                height = Math.max(height, list.levels());
+                size = saturated(size + list.count());
+                continue;
+            }
             var walk = new Walk(false, SIZE);
             @Nullable Object made = walk.value(value, Where.METADATA.key(key));
             // The map's type says no value is null, but a map of a caller's can hold one, and
@@ -233,19 +244,35 @@ public final class MetaValues {
 
     /**
      * Values a decoder is configured with, such as the values {@code oneOf} allows, as the issues
-     * it makes hold them. Made once, when the decoder is made: each issue then holds this very
-     * list, and neither copies nor reads it again.
+     * it makes hold them: every one of them, in order. Made once, when the decoder is made: each
+     * issue then holds this very list, and neither copies nor reads it again.
      *
-     * <p>The values are kept as they are where they are values of the model. A list of more than
-     * {@value #SIZE} values could be held by no issue, so past as many values as fit it ends with
-     * words that say how many more there are, as {@link Each#all()} does; the decoder still
-     * compares with all of them.
+     * <p>The list says what the decoder is, not what an input was, so no input makes it larger,
+     * and it is held whole however many values it has: an issue holds it directly under a key
+     * without the bound of {@value #SIZE} values. It counts what it holds as any list does, so
+     * put anywhere else, inside another value or in the metadata put in another issue, it is
+     * bound as any value is.
      *
-     * @param values the values
+     * @param values the values, each a String or a value {@link #isScalar} matches, whose text is
+     *               text
      * @return the list an issue holds
+     * @throws IllegalArgumentException if a value is of no such class, or says what is no text
+     * @throws NullPointerException     if a value is {@code null}
      */
     public static List<@Nullable Object> configured(List<?> values) {
-        return describeEach(values).all();
+        @Nullable Object[] elements = values.toArray();
+        for (Object value : elements) {
+            Objects.requireNonNull(value, "a configured value");
+            if (!(value instanceof String) && !isScalar(value)) {
+                throw new IllegalArgumentException(
+                        "a configured value is a " + Text.classNameOf(value) + ", which no issue holds as it is");
+            }
+            @Nullable String text = textItSays(value);
+            if (text != null) {
+                Text.require(text, "a configured value");
+            }
+        }
+        return new OwnedList(elements, 1, saturated(elements.length + 1L), true);
     }
 
     /**
@@ -403,8 +430,11 @@ public final class MetaValues {
     /**
      * {@code value} with each list, set and map this class made replaced by a JDK one that holds
      * the same, so that what serializes it needs to know no class of Raoh's: a list and a set
-     * each as a list of its elements in its order, a map as a map. The issues of a
-     * {@code one_of_failed} are left as they are, for the caller to write in their own form.
+     * each as a list of its elements in its order, a map as a map, and a Presence and an Optional
+     * as the Raoh Specification observes them ({@code "absent"}, {@code "null"},
+     * {@code {present=v}}; {@code null} or the value), so it is lists, maps and scalars only. No
+     * list or map it makes can be changed. The issues of a {@code one_of_failed} are left as they
+     * are, for the caller to write in their own form.
      *
      * @param value a metadata value, or an issue's metadata
      * @return the value in JDK containers
@@ -427,19 +457,30 @@ public final class MetaValues {
                 made = plainStep(top.next(), stack);
             } else {
                 stack.pop();
-                made = top.plain();
+                made = top.observed();
             }
         }
     }
 
-    /** {@code value} itself where it holds nothing to replace, and otherwise {@link #PENDING}. */
+    /**
+     * What {@code value} is written as where it holds nothing to copy, and otherwise
+     * {@link #PENDING}. A Presence and an Optional are written as the Raoh Specification observes
+     * them: absent as {@code "absent"}, present null as {@code "null"}, present as a map of
+     * {@code present} to its value; an empty Optional as {@code null}, and a present one as its
+     * value.
+     */
     private static @Nullable Object plainStep(@Nullable Object value, ArrayDeque<Copy> stack) {
         if (value instanceof Measured || value instanceof Presence.Present<?>
                 || value instanceof Optional<?> optional && !optional.isEmpty()) {
             stack.push(new Copy(value));
             return PENDING;
         }
-        return value;
+        return switch (value) {
+            case Presence.Absent<?> _ -> "absent";
+            case Presence.PresentNull<?> _ -> "null";
+            case Optional<?> _ -> null;
+            case null, default -> value;
+        };
     }
 
     /** What a walk gives for a value whose copy it has begun and not finished. */
@@ -476,6 +517,21 @@ public final class MetaValues {
             values.add(value);
         }
 
+        /**
+         * What was made of the source, written as JSON would read it: a list or map as
+         * {@link #plain()} makes it, and a Presence or Optional as the Raoh Specification
+         * observes it.
+         */
+        @Nullable Object observed() {
+            return switch (source) {
+                // The value written may be null, as an empty Optional is: Map.of takes none.
+                case Presence.Present<?> _ -> Collections.singletonMap("present", values.get(0));
+                case Optional<?> _ -> values.get(0);
+                default -> plain();
+            };
+        }
+
+        /** The source made again of what was made of its parts, in JDK lists and maps. */
         Object plain() {
             switch (source) {
                 case Map<?, ?> _ -> {
@@ -1232,11 +1288,18 @@ public final class MetaValues {
         private final int levels;
         private final long count;
         private final int hash;
+        /** Whether {@link #configured(List)} made it, from values a decoder is made with. */
+        private final boolean configured;
 
         OwnedList(@Nullable Object[] elements, int levels, long count) {
+            this(elements, levels, count, false);
+        }
+
+        OwnedList(@Nullable Object[] elements, int levels, long count, boolean configured) {
             this.elements = elements;
             this.levels = levels;
             this.count = count;
+            this.configured = configured;
             int h = 1;
             for (Object element : elements) {
                 h = 31 * h + Order.hashOf(element);

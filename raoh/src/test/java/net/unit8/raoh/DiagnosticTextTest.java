@@ -17,6 +17,7 @@ import java.time.LocalDate;
 import java.time.Period;
 import java.util.AbstractList;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -345,8 +346,9 @@ class DiagnosticTextTest {
     }
 
     @Test
-    void aDecoderAllowingMoreValuesThanAnIssueHoldsFailsWithAnIssueThatSaysAsMuchAsFits() {
-        var allowed = IntStream.range(0, 100_000).mapToObj(Integer::toString).toList();
+    void theValuesADecoderAllowsAreHeldWholeUnderTheirKeyAndBoundAnywhereElse() {
+        // More than a value may hold: what the decoder is made with, not what an input was.
+        var allowed = IntStream.range(0, 100_000).mapToObj(Integer::toString).sorted().toList();
         var notAllowed = only(string().oneOf(allowed, null).decode("x", Path.ROOT));
         var variants = new HashMap<String, Decoder<Object, ? extends String>>();
         for (String tag : allowed) {
@@ -355,12 +357,34 @@ class DiagnosticTextTest {
         Decoder<Object, String> byTag = Decoders.discriminate("type", string(), variants);
         var unknownTag = only(byTag.decode("x", Path.ROOT));
         for (Issue issue : List.of(notAllowed, unknownTag)) {
-            List<?> said = (List<?>) issue.meta().get("allowed");
-            assertEquals(99_999, said.size());
-            assertEquals("and 2 more", said.getLast());
+            Object said = issue.meta().get("allowed");
+            assertEquals(allowed, said);
             // Made with the issue or resolved later, the message is the same.
             assertEquals(issue.message(), issue.resolve(MessageResolver.DEFAULT).message());
+            // Inside another value, or in metadata put elsewhere, it counts as any list does.
+            assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", List.of(said))));
+            assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", issue.meta())));
         }
+    }
+
+    @Test
+    void aPresenceOrOptionalIsSerializedAsTheSpecificationObservesIt() {
+        Object values = List.of(new Presence.Present<>(1), new Presence.Absent<>(), new Presence.PresentNull<>(),
+                Optional.of(1), Optional.empty(), new Presence.Present<>(Optional.empty()));
+        var meta = new Issues(List.of(Issue.of(Path.ROOT, "c", "m", Map.of("v", values)))).toJsonList()
+                .getFirst().get("meta");
+        assertEquals(Map.of("v", Arrays.asList(Map.of("present", 1), "absent", "null", 1, null,
+                Collections.singletonMap("present", null))), meta);
+
+        // The candidates read as the same: absent and present null stay apart.
+        var absent = candidatesHolding(new Presence.Absent<>());
+        assertFalse(absent.equals(candidatesHolding(new Presence.PresentNull<>())));
+        assertEquals(new ArrayList<>(absent), absent);
+        assertEquals(new ArrayList<>(absent).hashCode(), absent.hashCode());
+    }
+
+    private static CandidateFailures candidatesHolding(Object value) {
+        return new CandidateFailures(List.of(new Issues(List.of(Issue.of(Path.ROOT, "c", "m", Map.of("v", value))))));
     }
 
     @Test

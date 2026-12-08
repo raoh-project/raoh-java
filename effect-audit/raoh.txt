@@ -258,6 +258,7 @@ net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#remove(int):java
 net.unit8.raoh.internal.MessageForm$Form#held -> java.util.List#size():int
 net.unit8.raoh.internal.MetaValues#<clinit> -> java.util.Set#of(java.lang.Object[]):java.util.Set
 net.unit8.raoh.internal.MetaValues#byKey -> java.util.Arrays#sort(java.lang.Object[]):void
+net.unit8.raoh.internal.MetaValues#configured -> java.util.List#toArray():java.lang.Object[]
 net.unit8.raoh.internal.MetaValues#byKey -> java.util.Map#get(java.lang.Object):java.lang.Object
 net.unit8.raoh.internal.MetaValues#byKey -> java.util.Map#keySet():java.util.Set
 net.unit8.raoh.internal.MetaValues#byKey -> java.util.Set#toArray(java.lang.Object[]):java.lang.Object[]
@@ -270,6 +271,7 @@ net.unit8.raoh.internal.MetaValues#plainStep -> java.util.ArrayDeque#push(java.l
 net.unit8.raoh.internal.MetaValues$Copy#<init> -> java.util.List#iterator():java.util.Iterator
 net.unit8.raoh.internal.MetaValues$Copy#made -> java.util.ArrayList#add(java.lang.Object):boolean
 net.unit8.raoh.internal.MetaValues$Copy#next -> java.util.ArrayList#add(java.lang.Object):boolean
+net.unit8.raoh.internal.MetaValues$Copy#observed -> java.util.ArrayList#get(int):java.lang.Object
 net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.ArrayList#get(int):java.lang.Object
 net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.ArrayList#size():int
 net.unit8.raoh.internal.MetaValues$Copy#plain -> java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
