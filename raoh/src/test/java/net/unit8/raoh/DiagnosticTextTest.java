@@ -139,24 +139,49 @@ class DiagnosticTextTest {
     }
 
     @Test
-    void metadataAlreadyHeldIsPutElsewhereWithoutACopyAndWithinTheDepth() {
-        Object deep = 1;
-        for (int i = 0; i < 1000; i++) {
-            deep = List.of(deep);
-        }
-        Object held = Issue.of(Path.ROOT, "c", "m", Map.of("v", deep)).meta().get("v");
-        assertSame(held, Issue.of(Path.ROOT, "c", "m", Map.of("w", held)).meta().get("w"));
-        assertThrows(IllegalArgumentException.class,
-                () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", List.of(held))));
-        assertThrows(IllegalArgumentException.class,
-                () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", Optional.of(held))));
+    void metadataAlreadyHeldIsPutElsewhereWithoutACopyAndWithinTheDepth() throws InterruptedException {
+        // On a thread with a small stack: nesting as deep as metadata may takes none of the
+        // caller's call stack, whatever thread the caller runs on.
+        var failure = new Throwable[1];
+        var thread = new Thread(null, () -> {
+            try {
+                Object deep = 1;
+                for (int i = 0; i < 999; i++) {
+                    deep = List.of(deep);
+                }
+                // A list whose first element nests 999 deep and whose second holds one value.
+                Object pair = Issue.of(Path.ROOT, "c", "m", Map.of("v", List.of(deep, List.of(1)))).meta().get("v");
+                Object held = ((List<?>) pair).getFirst();
+                assertSame(held, Issue.of(Path.ROOT, "c", "m", Map.of("w", held)).meta().get("w"));
+                assertThrows(IllegalArgumentException.class,
+                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", List.of(List.of(held)))));
+                assertThrows(IllegalArgumentException.class,
+                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", Optional.of(Optional.of(held)))));
+                assertEquals(2, assertInstanceOf(List.class, MetaValues.plain(pair)).size());
 
-        Object optionals = 1;
-        for (int i = 0; i < 1001; i++) {
-            optionals = Optional.of(optionals);
+                // The second element takes one level of its own, whatever its sibling takes.
+                Object shallow = ((List<?>) pair).get(1);
+                for (int i = 0; i < 999; i++) {
+                    shallow = List.of(shallow);
+                }
+                Object placed = shallow;
+                Issue.of(Path.ROOT, "c", "m", Map.of("w", placed));
+
+                Object optionals = 1;
+                for (int i = 0; i < 1001; i++) {
+                    optionals = Optional.of(optionals);
+                }
+                Object tooDeep = optionals;
+                assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
+            } catch (Throwable t) {
+                failure[0] = t;
+            }
+        }, "small stack", 128 * 1024);
+        thread.start();
+        thread.join();
+        if (failure[0] != null) {
+            throw new AssertionError(failure[0]);
         }
-        Object tooDeep = optionals;
-        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
     }
 
     @Test

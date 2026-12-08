@@ -20,6 +20,7 @@ import java.time.ZonedDateTime;
 import java.util.AbstractList;
 import java.util.AbstractMap;
 import java.util.AbstractSet;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -76,6 +77,9 @@ import java.util.UUID;
  * holds, so putting it in other metadata checks the rules where it is put without reading it
  * again. The metadata of an issue carries whether it holds issues too, and is put elsewhere only
  * if it does not.
+ *
+ * <p>Both operations, and {@link #plain(Object)}, walk a value with a stack of their own, so a
+ * value nested as deep as the rules allow takes none of the caller's call stack.
  *
  * <p>Reading a list, set or map runs the code its class has for being read: that is how Java
  * reads a collection, and Raoh reads one so when it decodes an input too. Nothing else of the
@@ -149,7 +153,7 @@ public final class MetaValues {
             var walk = new Walk(false, SIZE);
             // The map's type says no value is null, but a map of a caller's can hold one, and
             // null is a value of the model: it is kept, and the map holds it as it was given.
-            copy.put(key, value == null ? entry.getValue() : walk.present(value, new Where(null, "the metadata " + key, false)));
+            copy.put(key, value == null ? entry.getValue() : walk.run(value, new Where(null, "the metadata " + key, false)));
             height = Math.max(height, walk.deepest);
             size = saturated(size + SIZE - walk.left);
         }
@@ -167,7 +171,7 @@ public final class MetaValues {
      * @return the value, or what names it
      */
     public static @Nullable Object describe(@Nullable Object value) {
-        return value == null ? null : describeWithin(value, SIZE, 0);
+        return value == null ? null : new Walk(true, SIZE).describe(value, 0);
     }
 
     /**
@@ -202,33 +206,22 @@ public final class MetaValues {
         int slots = kept < count ? kept + 1 : kept;
         long share = room / Math.max(slots, 1);
         var each = new ArrayList<@Nullable Object>(slots);
-        int height = 1;
-        long size = 1;
+        int levels = 1;
+        long held = 1;
         for (Object value : values) {
             if (each.size() == kept) {
                 break;
             }
-            Object described = value == null ? null : describeWithin(value, share, 1);
-            each.add(described);
-            height = Math.max(height, 1 + heightOf(described));
-            size += sizeOf(described);
+            var alone = new Walk(true, share);
+            each.add(value == null ? null : alone.describe(value, 1));
+            levels = Math.max(levels, alone.deepest);
+            held += value == null ? 1 : alone.budget - alone.left;
         }
         if (kept < count) {
             each.add("and " + (count - kept) + " more");
-            size += 1;
+            held += 1;
         }
-        return new OwnedList(each.toArray(), height, size);
-    }
-
-    private static Object describeWithin(Object value, long budget, int depth) {
-        var walk = new Walk(true, budget);
-        walk.depth = depth;
-        walk.deepest = depth;
-        try {
-            return walk.present(value, Where.NOWHERE);
-        } catch (TooLarge e) {
-            return "value holding more than " + budget + " values";
-        }
+        return new OwnedList(each.toArray(), levels, held);
     }
 
     /**
@@ -240,66 +233,95 @@ public final class MetaValues {
      * @return the value in JDK containers
      */
     public static @Nullable Object plain(@Nullable Object value) {
-        return value == null ? null : plainOf(value);
+        // A stack of its own: a value nests up to DEPTH levels, which the call stack of the
+        // caller's thread need not hold.
+        var stack = new ArrayDeque<Copy>();
+        @Nullable Object made = plainStep(value, stack);
+        while (true) {
+            if (made != PENDING) {
+                Copy top = stack.peek();
+                if (top == null) {
+                    return made;
+                }
+                top.made(made);
+            }
+            Copy top = stack.element();
+            if (top.parts.hasNext()) {
+                made = plainStep(top.next(), stack);
+            } else {
+                stack.pop();
+                made = top.plain();
+            }
+        }
     }
 
-    private static Object plainOf(Object value) {
-        if (value instanceof Map<?, ?> map && value instanceof Measured) {
-            var copy = LinkedHashMap.<Object, @Nullable Object>newLinkedHashMap(map.size());
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                copy.put(entry.getKey(), plain(entry.getValue()));
-            }
-            return Collections.unmodifiableMap(copy);
-        }
-        if (value instanceof OwnedList list) {
-            var copy = new ArrayList<@Nullable Object>(list.elements.length);
-            for (Object element : list.elements) {
-                copy.add(plain(element));
-            }
-            return Collections.unmodifiableList(copy);
-        }
-        if (value instanceof OwnedSet set) {
-            var copy = LinkedHashSet.<@Nullable Object>newLinkedHashSet(set.size());
-            for (Object element : set.elements) {
-                copy.add(plain(element));
-            }
-            return Collections.unmodifiableSet(copy);
-        }
-        if (value instanceof Presence.Present<?> present) {
-            return new Presence.Present<>(plainOf(present.value()));
-        }
-        if (value instanceof Optional<?> optional && !optional.isEmpty()) {
-            return Optional.of(plainOf(optional.get()));
+    /** {@code value} itself where it holds nothing to replace, and otherwise {@link #PENDING}. */
+    private static @Nullable Object plainStep(@Nullable Object value, ArrayDeque<Copy> stack) {
+        if (value instanceof Measured || value instanceof Presence.Present<?>
+                || value instanceof Optional<?> optional && !optional.isEmpty()) {
+            stack.push(new Copy(value));
+            return PENDING;
         }
         return value;
     }
 
-    /** How many levels {@code value} nests, for one {@link #describeWithin} gave. */
-    private static int heightOf(@Nullable Object value) {
-        if (value instanceof Measured measured) {
-            return measured.levels();
-        }
-        if (value instanceof Presence.Present<?> present) {
-            return 1 + heightOf(present.value());
-        }
-        if (value instanceof Optional<?> optional && !optional.isEmpty()) {
-            return 1 + heightOf(optional.get());
-        }
-        return 0;
-    }
+    /** What a walk gives for a value whose copy it has begun and not finished. */
+    private static final Object PENDING = new Object();
 
-    /** How many values {@code value} holds, itself included, for one {@link #describeWithin} gave. */
-    private static long sizeOf(@Nullable Object value) {
-        if (value instanceof Measured measured) {
-            return measured.count();
+    /** A list, set, map, Presence or Optional being copied, and what was made of its parts. */
+    private static final class Copy {
+        final Object source;
+        final Iterator<?> parts;
+        final ArrayList<@Nullable Object> values = new ArrayList<>();
+        final ArrayList<Object> keys = new ArrayList<>();
+
+        Copy(Object source) {
+            this.source = source;
+            this.parts = switch (source) {
+                case Map<?, ?> map -> map.entrySet().iterator();
+                case Collection<?> collection -> collection.iterator();
+                case Presence.Present<?> present -> List.of(present.value()).iterator();
+                case Optional<?> optional -> List.of(optional.get()).iterator();
+                default -> throw new IllegalStateException("nothing to copy in " + Text.classNameOf(source));
+            };
         }
-        if (value instanceof Presence.Present<?> present) {
-            return 1 + sizeOf(present.value());
+
+        @Nullable Object next() {
+            Object part = parts.next();
+            if (part instanceof Map.Entry<?, ?> entry && source instanceof Map<?, ?>) {
+                keys.add(Objects.requireNonNull(entry.getKey(), "a metadata key"));
+                return entry.getValue();
+            }
+            return part;
         }
-        if (value instanceof Optional<?> optional && !optional.isEmpty()) {
-            return 1 + sizeOf(optional.get());
+
+        void made(@Nullable Object value) {
+            values.add(value);
         }
-        return 1;
+
+        Object plain() {
+            switch (source) {
+                case Map<?, ?> _ -> {
+                    var copy = LinkedHashMap.<Object, @Nullable Object>newLinkedHashMap(keys.size());
+                    for (int i = 0; i < keys.size(); i++) {
+                        copy.put(keys.get(i), values.get(i));
+                    }
+                    return Collections.unmodifiableMap(copy);
+                }
+                case Set<?> _ -> {
+                    return Collections.unmodifiableSet(new LinkedHashSet<>(values));
+                }
+                case Collection<?> _ -> {
+                    return Collections.unmodifiableList(values);
+                }
+                case Presence.Present<?> _ -> {
+                    return new Presence.Present<>(Objects.requireNonNull(values.get(0), "a present value"));
+                }
+                default -> {
+                    return Optional.of(Objects.requireNonNull(values.get(0), "a present value"));
+                }
+            }
+        }
     }
 
     private static long saturated(long n) {
@@ -320,10 +342,29 @@ public final class MetaValues {
 
         @Override
         public String toString() {
-            if (outer == null) {
-                return step;
+            // Each element step puts "an element of" before all the rest, and each key step its
+            // key after it: the words are the element steps, the first step, then the keys.
+            var keys = new ArrayList<String>();
+            String first = step;
+            int elements = 0;
+            for (Where at = this; at != null; at = at.outer) {
+                if (at.outer == null) {
+                    first = at.step;
+                } else if (at.anElement) {
+                    elements++;
+                } else {
+                    keys.add(at.step);
+                }
             }
-            return anElement ? "an element of " + outer.toString() : outer.toString() + " " + step;
+            var out = new StringBuilder();
+            for (int i = 0; i < elements; i++) {
+                out.append("an element of ");
+            }
+            out.append(first);
+            for (int i = keys.size() - 1; i >= 0; i--) {
+                out.append(' ').append(keys.get(i));
+            }
+            return out.toString();
         }
     }
 
@@ -382,10 +423,73 @@ public final class MetaValues {
                 spend(1, where);
                 return null;
             }
-            return present(value, where);
+            return run(value, where);
         }
 
-        Object present(Object value, Where where) {
+        /** {@code value} described, at {@code depth} levels, or words where it holds too much. */
+        Object describe(Object value, int depth) {
+            this.depth = depth;
+            this.deepest = depth;
+            try {
+                return run(value, Where.NOWHERE);
+            } catch (TooLarge e) {
+                left = budget - 1;
+                deepest = depth;
+                return "value holding more than " + budget + " values";
+            }
+        }
+
+        /**
+         * {@code value} copied. The walk keeps a stack of its own: a value nests up to
+         * {@link #DEPTH} levels, which the call stack of the caller's thread need not hold.
+         */
+        Object run(Object value, Where where) {
+            var stack = new ArrayDeque<Reading>();
+            @Nullable Object made = step(value, where, stack);
+            while (true) {
+                if (made != PENDING) {
+                    Reading top = stack.peek();
+                    if (top == null) {
+                        return Objects.requireNonNull(made, "a value");
+                    }
+                    top.copy.made(made);
+                }
+                Reading top = stack.element();
+                if (!top.copy.parts.hasNext()) {
+                    stack.pop();
+                    made = finish(top);
+                } else if (top.copy.source instanceof Map<?, ?> map) {
+                    var entry = (Map.Entry<?, ?>) top.copy.parts.next();
+                    top.read++;
+                    if (!(entry.getKey() instanceof String key)) {
+                        if (!describing) {
+                            throw new IllegalArgumentException(top.where.toString() + " has a key that is no String");
+                        }
+                        stack.pop();
+                        made = abandon(top, Text.classNameOf(map));
+                    } else if (!Text.is(key)) {
+                        if (!describing) {
+                            Text.require(key, "a key of " + top.where.toString());
+                        }
+                        // A key that is no name names nothing a message or JSON can say.
+                        stack.pop();
+                        made = abandon(top, Text.classNameOf(map));
+                    } else {
+                        top.copy.keys.add(key);
+                        made = step(entry.getValue(), top.where.key(key), stack);
+                    }
+                } else {
+                    made = step(top.copy.parts.next(), top.partWhere, stack);
+                }
+            }
+        }
+
+        /** {@code value} as the walk holds it, or {@link #PENDING} where it began to copy it. */
+        private @Nullable Object step(@Nullable Object value, Where where, ArrayDeque<Reading> stack) {
+            if (value == null) {
+                spend(1, where);
+                return null;
+            }
             if (value instanceof String s) {
                 if (!describing) {
                     Text.require(s, where.toString());
@@ -419,106 +523,112 @@ public final class MetaValues {
             }
             if (value instanceof Presence<?> || value instanceof Optional<?>
                     || value instanceof Collection<?> || value instanceof Map<?, ?>) {
-                return level(value, where);
+                return enter(value, where, stack);
             }
             return broken(where, "is a " + Text.classNameOf(value) + ", which is no value an issue's metadata holds",
                     Text.classNameOf(value));
         }
 
-        /** A value that holds others, one level below it. */
-        private Object level(Object value, Where where) {
+        /** Begins to copy a value that holds others, one level below it. */
+        private Object enter(Object value, Where where, ArrayDeque<Reading> stack) {
             if (depth >= DEPTH) {
                 return broken(where, "nests deeper than " + DEPTH, TOO_DEEP);
             }
-            boolean container = value instanceof Collection<?> || value instanceof Map<?, ?>;
-            if (container) {
+            boolean holds = value instanceof Collection<?> || value instanceof Map<?, ?>;
+            if (holds) {
                 for (Object holder : holders) {
                     if (holder == value) {
                         return broken(where, "holds itself, and no copy of it is finite", Text.classNameOf(value));
                     }
                 }
             }
-            long leftBefore = left;
-            int deepestAround = deepest;
+            var reading = new Reading(new Copy(value), where, left, deepest, holds);
             spend(1, where);
             depth++;
-            deepest = Math.max(deepest, depth);
-            if (container) {
+            // The levels below are counted afresh: a part read before this one is no part of it.
+            deepest = depth;
+            if (holds) {
                 holders.add(value);
             }
+            stack.push(reading);
+            return PENDING;
+        }
+
+        /** The copy of a value whose parts are all read. */
+        private Object finish(Reading reading) {
+            int levels = deepest - depth + 1;
+            long count = reading.leftBefore - left;
+            Copy copy = reading.copy;
             Object made;
-            try {
-                made = switch (value) {
-                    case Presence.Present<?> present -> new Presence.Present<>(present(present.value(), where));
-                    case Optional<?> optional -> Optional.of(present(optional.get(), where));
-                    case Map<?, ?> map -> map(map, where, leftBefore);
-                    default -> collection((Collection<?>) value, where, leftBefore);
-                };
-            } finally {
-                depth--;
-                if (container) {
-                    holders.remove(holders.size() - 1);
+            switch (copy.source) {
+                case Map<?, ?> map -> {
+                    var entries = new LinkedHashMap<String, @Nullable Object>();
+                    for (int i = 0; i < copy.keys.size(); i++) {
+                        entries.put((String) copy.keys.get(i), copy.values.get(i));
+                    }
+                    if (entries.size() != reading.read) {
+                        // An IdentityHashMap can hold two keys equal as text.
+                        if (!describing) {
+                            throw new IllegalArgumentException(
+                                    reading.where.toString() + " has two keys that are equal as text");
+                        }
+                        return abandon(reading, Text.classNameOf(map));
+                    }
+                    made = new OwnedMap(entries, levels, count);
                 }
+                case Set<?> _ when !describing -> {
+                    var set = new OwnedSet(copy.values, levels, count);
+                    if (set.size() != copy.values.size()) {
+                        // A set whose own equality is not the model's can hold two elements the
+                        // model holds as one.
+                        throw new IllegalArgumentException(
+                                reading.where.toString() + " holds two elements that are equal as values of the model");
+                    }
+                    made = set;
+                }
+                case Collection<?> _ -> made = new OwnedList(copy.values.toArray(), levels, count);
+                default -> made = copy.plain();
             }
-            if (made instanceof String words) {
-                // The container as a whole is named: what was read of it counts no more.
-                left = leftBefore;
-                deepest = deepestAround;
-                spend(1, where);
-                return words;
-            }
+            leave(reading);
+            deepest = Math.max(reading.deepestAround, deepest);
             return made;
         }
 
-        private Object map(Map<?, ?> map, Where where, long leftBefore) {
-            var copy = new LinkedHashMap<String, @Nullable Object>();
-            int read = 0;
-            for (Map.Entry<?, ?> entry : map.entrySet()) {
-                read++;
-                if (!(entry.getKey() instanceof String key)) {
-                    if (!describing) {
-                        throw new IllegalArgumentException(where.toString() + " has a key that is no String");
-                    }
-                    return Text.classNameOf(map);
-                }
-                if (!Text.is(key)) {
-                    if (!describing) {
-                        Text.require(key, "a key of " + where.toString());
-                    }
-                    // A key that is no name names nothing a message or JSON can say.
-                    return Text.classNameOf(map);
-                }
-                copy.put(key, value(entry.getValue(), where.key(key)));
-            }
-            if (copy.size() != read) {
-                // An IdentityHashMap can hold two keys equal as text.
-                if (!describing) {
-                    throw new IllegalArgumentException(where.toString() + " has two keys that are equal as text");
-                }
-                return Text.classNameOf(map);
-            }
-            return new OwnedMap(copy, deepest - depth + 1, leftBefore - left);
+        /** Words for the whole of a value being read: what was read of it counts no more. */
+        private Object abandon(Reading reading, String words) {
+            leave(reading);
+            left = reading.leftBefore;
+            deepest = reading.deepestAround;
+            spend(1, reading.where);
+            return words;
         }
 
-        private Object collection(Collection<?> collection, Where where, long leftBefore) {
-            var elements = new ArrayList<@Nullable Object>();
-            Where element = where.element();
-            for (Object each : collection) {
-                elements.add(value(each, element));
+        private void leave(Reading reading) {
+            depth--;
+            if (reading.holds) {
+                holders.remove(holders.size() - 1);
             }
-            int height = deepest - depth + 1;
-            long size = leftBefore - left;
-            if (collection instanceof Set<?> && !describing) {
-                var set = new OwnedSet(elements, height, size);
-                if (set.size() != elements.size()) {
-                    // A set whose own equality is not the model's can hold two elements the
-                    // model holds as one.
-                    throw new IllegalArgumentException(
-                            where.toString() + " holds two elements that are equal as values of the model");
-                }
-                return set;
-            }
-            return new OwnedList(elements.toArray(), height, size);
+        }
+    }
+
+    /** A value the walk is copying, and where it was when the walk began it. */
+    private static final class Reading {
+        final Copy copy;
+        final Where where;
+        final Where partWhere;
+        final long leftBefore;
+        final int deepestAround;
+        final boolean holds;
+        /** The entries of a map read so far, the ones whose copy holds fewer counted too. */
+        int read;
+
+        Reading(Copy copy, Where where, long leftBefore, int deepestAround, boolean holds) {
+            this.copy = copy;
+            this.where = where;
+            this.partWhere = copy.source instanceof Collection<?> ? where.element() : where;
+            this.leftBefore = leftBefore;
+            this.deepestAround = deepestAround;
+            this.holds = holds;
         }
     }
 
