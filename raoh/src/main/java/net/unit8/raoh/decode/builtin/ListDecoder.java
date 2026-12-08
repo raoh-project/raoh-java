@@ -177,13 +177,15 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
     public ListDecoder<I, T> contains(@NonNull T element, @Nullable String message) {
         Objects.requireNonNull(element, "element must not be null");
         // The element is compared as its class says (equals), and described as Raoh says: a
-        // value outside the value model is named by its class, not by its toString.
-        var expected = Objects.requireNonNull(MetaValues.describe(element));
-        var defaultMessage = "must contain " + MessageForm.of(expected);
+        // value outside the value model is named by its class, not by its toString. It is
+        // described when the list is found without it, so the issue says the element that was
+        // compared, as it was then.
         return chain((value, path) -> {
             if (!value.contains(element)) {
+                var expected = Objects.requireNonNull(MetaValues.describe(element));
                 var meta = Map.<String, Object>of("expected", expected);
-                return Result.failWith(path, ErrorCodes.MISSING_ELEMENT, message, defaultMessage, meta);
+                return Result.failWith(path, ErrorCodes.MISSING_ELEMENT, message,
+                        "must contain " + MessageForm.of(expected), meta);
             }
             return Result.ok(value);
         });
@@ -227,16 +229,24 @@ public final class ListDecoder<I extends @Nullable Object, T extends @Nullable O
     public ListDecoder<I, T> containsAllOf(List<? extends @NonNull T> elements, @Nullable String message) {
         List<T> required = List.copyOf(elements);
         if (required.isEmpty()) throw new IllegalArgumentException("elements must not be empty");
-        var expected = MetaValues.describeEach(required);
         return chain((value, path) -> {
             var valueSet = new HashSet<>(value);
-            var missing = new ArrayList<T>();
-            for (var e : required) {
-                if (!valueSet.contains(e)) {
-                    missing.add(e);
+            var missingAt = new ArrayList<Integer>();
+            for (int i = 0; i < required.size(); i++) {
+                if (!valueSet.contains(required.get(i))) {
+                    missingAt.add(i);
                 }
             }
-            if (!missing.isEmpty()) {
+            if (!missingAt.isEmpty()) {
+                // Described when they are found missing, as they were compared, and once: each
+                // missing element is the very description expected holds for it. Only a list too
+                // long to hold whole, whose end expected counts in words, has its missing
+                // elements described again.
+                var expected = MetaValues.describeEach(required);
+                var missing = new ArrayList<@Nullable Object>(missingAt.size());
+                for (int i : missingAt) {
+                    missing.add(expected.size() == required.size() ? expected.get(i) : required.get(i));
+                }
                 var missingList = MetaValues.describeEach(missing);
                 var meta = Map.<String, Object>of("expected", expected, "missing", missingList);
                 return Result.failWith(path, ErrorCodes.MISSING_ELEMENTS, message,

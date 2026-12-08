@@ -61,6 +61,7 @@ java.lang.Long#longValue():long
 java.lang.Long#parseLong(java.lang.String):long
 java.lang.Long#valueOf(long):java.lang.Long
 java.lang.MatchException#<init>(java.lang.String,java.lang.Throwable)  -- stores the cause; calls nothing on it
+java.lang.RuntimeException#<init>(java.lang.String,java.lang.Throwable,boolean,boolean)  -- stores the message and cause; calls nothing on them
 java.lang.Math#max(int,int):int
 java.lang.Math#min(long,long):long
 java.lang.Object#<init>()
@@ -297,6 +298,7 @@ java.util.ArrayList#add(java.lang.Object):boolean
 java.util.ArrayList#addAll(java.util.Collection):boolean
 java.util.ArrayList#get(int):java.lang.Object
 java.util.ArrayList#isEmpty():boolean
+java.util.ArrayList#iterator():java.util.Iterator
 java.util.ArrayList#size():int
 java.util.ArrayList#toArray():java.lang.Object[]
 java.util.Collection#iterator():java.util.Iterator
@@ -319,6 +321,7 @@ java.util.LinkedHashMap#<init>(java.util.Map)  -- iterates the argument's entrie
 java.util.LinkedHashMap#get(java.lang.Object):java.lang.Object
 java.util.LinkedHashMap#keySet():java.util.Set
 java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
+java.util.LinkedHashMap#size():int
 java.util.LinkedHashSet#<init>(java.util.Collection)  -- iterates the argument and calls each element's hashCode() and equals()
 java.util.LinkedHashSet#add(java.lang.Object):boolean
 java.util.List#add(java.lang.Object):boolean

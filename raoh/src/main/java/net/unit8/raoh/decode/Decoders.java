@@ -628,7 +628,9 @@ public final class Decoders {
      * a payload with both an unknown field and an invalid known one produces both. The result of
      * {@code dec} is discarded when there is an unknown field. The field names are read before
      * {@code dec} runs, so a {@code dec} that changes a mutable input does not change which fields
-     * are checked.
+     * are checked. An input with a name that is no member name, a key that is no {@code String} or
+     * a string that is not text, is no object: it is a {@link ErrorCodes#TYPE_MISMATCH} at its
+     * path, and {@code dec} does not run on it.
      *
      * <p>A field is reported once, by the innermost {@code strict} that does not know it: a field
      * {@code dec} already reported as unknown at the same path, through a {@code strict} inside it,
@@ -655,22 +657,19 @@ public final class Decoders {
             // mutable input, and strict checks the input it was given. Only reporting waits for dec.
             // They are read as objects: a Map whose type was erased can hold a key of any class.
             List<?> names = new ArrayList<>(inputFields.fieldNames(in));
-            var decResult = dec.decode(in, path);
             // A name that is no member name of the input model is unknown, but has no path to be
-            // reported at: the input is then no object strict can check, which is said at its path.
+            // reported at: the input is then no object strict can check, which is said at its path,
+            // and dec, which reads an object, does not run on it.
             for (Object name : names) {
                 var notAName = Text.notAName(name);
                 if (notAName != null) {
-                    var notAnObject = new Issues(List.of(Issue.of(path, ErrorCodes.TYPE_MISMATCH,
+                    return Result.err(new Issues(List.of(Issue.of(path, ErrorCodes.TYPE_MISMATCH,
                             MessageKeys.TYPE_MISMATCH_STRING_KEYS,
                             "expected object with string keys, found " + notAName + " key",
-                            Map.of("expected", "object with string keys", "actual", notAName))));
-                    return switch (decResult) {
-                        case Ok<T> _ -> Result.err(notAnObject);
-                        case Err<T> err -> Result.err(err.issues().merge(notAnObject));
-                    };
+                            Map.of("expected", "object with string keys", "actual", notAName)))));
                 }
             }
+            var decResult = dec.decode(in, path);
             var reported = decResult instanceof Err<T> err ? unknownFieldsReported(err.issues()) : Set.<Path>of();
 
             var unknown = new ArrayList<Issue>();

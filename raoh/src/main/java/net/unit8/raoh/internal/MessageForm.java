@@ -29,63 +29,108 @@ import java.util.Optional;
  */
 public final class MessageForm {
 
+    /** The most values one message writes of a value. */
+    static final int VALUES = 1000;
+
+    /** How many levels deep a message writes a value, a list, set, map, Presence or Optional each being one. */
+    static final int DEPTH = 16;
+
     private MessageForm() {}
 
     /**
      * The message form of {@code value}.
      *
+     * <p>It writes at most {@value #VALUES} values, each value a list, set or map holds counting
+     * one and a map's key one more, and goes {@value #DEPTH} levels deep; past either, what is
+     * left is written {@code …}. A list, set or map is read only to the last element written.
+     *
      * @param value the value
      * @return what a message writes for it
      */
     public static String of(@Nullable Object value) {
-        var out = new StringBuilder();
-        write(value, out, new ArrayList<>());
-        return out.toString();
+        var form = new Form();
+        form.write(value);
+        return form.out.toString();
     }
 
-    private static void write(@Nullable Object value, StringBuilder out, List<Object> holders) {
-        if (value == null) {
-            out.append("null");
-        } else if (value instanceof String s) {
-            out.append(s);
-        } else if (value instanceof Enum<?> e) {
-            out.append(e.name());
-        } else if (MetaValues.isScalar(value)) {
-            out.append(value);
-        } else if (value instanceof Presence<?> presence) {
-            switch (presence) {
-                case Presence.Absent<?> _ -> out.append("Absent[]");
-                case Presence.PresentNull<?> _ -> out.append("PresentNull[]");
-                case Presence.Present<?> present -> {
-                    out.append("Present[value=");
-                    write(present.value(), out, holders);
-                    out.append(']');
+    private static final class Form {
+        final StringBuilder out = new StringBuilder();
+        final List<Object> holders = new ArrayList<>();
+        int left = VALUES;
+        int depth;
+
+        /** Writes {@code value}, spending one of the values left, or {@code …} where none is. */
+        void write(@Nullable Object value) {
+            if (left <= 0) {
+                out.append('…');
+                return;
+            }
+            left--;
+            if (value == null) {
+                out.append("null");
+            } else if (value instanceof String s) {
+                out.append(s);
+            } else if (value instanceof Enum<?> e) {
+                out.append(e.name());
+            } else if (MetaValues.isScalar(value)) {
+                out.append(value);
+            } else if (value instanceof Presence<?> presence) {
+                switch (presence) {
+                    case Presence.Absent<?> _ -> out.append("Absent[]");
+                    case Presence.PresentNull<?> _ -> out.append("PresentNull[]");
+                    case Presence.Present<?> present -> below("Present[value=", present.value(), "]");
                 }
-            }
-        } else if (value instanceof Optional<?> optional) {
-            if (optional.isEmpty()) {
-                out.append("Optional.empty");
+            } else if (value instanceof Optional<?> optional) {
+                if (optional.isEmpty()) {
+                    out.append("Optional.empty");
+                } else {
+                    below("Optional[", optional.get(), "]");
+                }
+            } else if (value instanceof Collection<?> || value instanceof Map<?, ?>) {
+                held(value);
             } else {
-                out.append("Optional[");
-                write(optional.get(), out, holders);
-                out.append(']');
+                out.append('<').append(Text.classNameOf(value)).append('>');
             }
-        } else if (value instanceof Collection<?> || value instanceof Map<?, ?>) {
+        }
+
+        private void below(String open, Object value, String close) {
+            if (depth >= DEPTH) {
+                out.append('…');
+                return;
+            }
+            depth++;
+            out.append(open);
+            write(value);
+            out.append(close);
+            depth--;
+        }
+
+        private void held(Object value) {
             for (Object holder : holders) {
                 if (holder == value) {
                     out.append("<cycle>");
                     return;
                 }
             }
+            if (depth >= DEPTH) {
+                out.append('…');
+                return;
+            }
+            depth++;
             holders.add(value);
             if (value instanceof Map<?, ?> map) {
                 out.append('{');
                 String separator = "";
                 for (Map.Entry<?, ?> entry : map.entrySet()) {
                     out.append(separator);
-                    write(entry.getKey(), out, holders);
+                    // An entry is a key and a value: one left writes only the key.
+                    if (left < 2) {
+                        out.append('…');
+                        break;
+                    }
+                    write(entry.getKey());
                     out.append('=');
-                    write(entry.getValue(), out, holders);
+                    write(entry.getValue());
                     separator = ", ";
                 }
                 out.append('}');
@@ -94,14 +139,17 @@ public final class MessageForm {
                 String separator = "";
                 for (Object element : (Collection<?>) value) {
                     out.append(separator);
-                    write(element, out, holders);
+                    if (left <= 0) {
+                        out.append('…');
+                        break;
+                    }
+                    write(element);
                     separator = ", ";
                 }
                 out.append(']');
             }
             holders.remove(holders.size() - 1);
-        } else {
-            out.append('<').append(Text.classNameOf(value)).append('>');
+            depth--;
         }
     }
 }

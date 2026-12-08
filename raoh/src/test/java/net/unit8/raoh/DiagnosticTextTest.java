@@ -12,10 +12,13 @@ import org.junit.jupiter.api.Test;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static net.unit8.raoh.decode.ObjectDecoders.date;
@@ -127,6 +130,63 @@ class DiagnosticTextTest {
         Issue.of(Path.ROOT, "c", "m", Map.of("candidates", candidates));
         assertThrows(IllegalArgumentException.class,
                 () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", List.of(candidates))));
+        assertThrows(IllegalArgumentException.class,
+                () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", Optional.of(candidates))));
+        assertThrows(IllegalArgumentException.class,
+                () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", new Presence.Present<>(candidates))));
+        assertThrows(IllegalArgumentException.class,
+                () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", failed.meta())));
+    }
+
+    @Test
+    void metadataAlreadyHeldIsPutElsewhereWithoutACopyAndWithinTheDepth() {
+        Object deep = 1;
+        for (int i = 0; i < 1000; i++) {
+            deep = List.of(deep);
+        }
+        Object held = Issue.of(Path.ROOT, "c", "m", Map.of("v", deep)).meta().get("v");
+        assertSame(held, Issue.of(Path.ROOT, "c", "m", Map.of("w", held)).meta().get("w"));
+        assertThrows(IllegalArgumentException.class,
+                () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", List.of(held))));
+        assertThrows(IllegalArgumentException.class,
+                () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", Optional.of(held))));
+
+        Object optionals = 1;
+        for (int i = 0; i < 1001; i++) {
+            optionals = Optional.of(optionals);
+        }
+        Object tooDeep = optionals;
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
+    }
+
+    @Test
+    void aValueCountsEachPlaceItHoldsAShareOfItself() {
+        Object shared = 1;
+        for (int i = 0; i < 30; i++) {
+            shared = List.of(shared, shared);
+        }
+        Object doubled = shared;
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", doubled)));
+        assertEquals("value holding more than 100000 values", MetaValues.describe(doubled));
+        var message = MessageResolver.interpolate("{k}", Map.of("k", doubled));
+        assertTrue(message.length() < 10_000 && message.contains("…"), message.length() + " characters");
+    }
+
+    @Test
+    void aSetOrMapIsHeldWithEveryElementItHas() {
+        Set<Object> twoLists = Collections.newSetFromMap(new IdentityHashMap<>());
+        twoLists.add(new ArrayList<>(List.of(1)));
+        twoLists.add(new ArrayList<>(List.of(1)));
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", twoLists)));
+
+        var twoKeys = new IdentityHashMap<String, Object>();
+        twoKeys.put(new String("a"), 1);
+        twoKeys.put(new String("a"), 2);
+        assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("k", twoKeys)));
+        assertEquals("IdentityHashMap", MetaValues.describe(twoKeys));
+
+        // Two values outside the model are described alike, and a set of them as the list of both.
+        assertEquals(List.of("Token", "Token"), MetaValues.describe(Set.of(new Token("a"), new Token("b"))));
     }
 
     @Test
@@ -167,6 +227,22 @@ class DiagnosticTextTest {
         var issue = only(list(string().map(Token::new)).contains(new Token("z")).decode(List.of("a"), Path.ROOT));
         assertEquals("Token", issue.meta().get("expected"));
         assertEquals("must contain Token", issue.message());
+    }
+
+    @Test
+    void containsSaysTheElementsAsTheyWereWhenTheListLackedThem() {
+        var element = new ArrayList<String>(List.of("a"));
+        var contains = list(list(string())).contains(element);
+        var containsAll = list(list(string())).containsAllOf(List.of(element, List.of("c")), null);
+        element.add("b");
+
+        var issue = only(contains.decode(List.of(List.of("a")), Path.ROOT));
+        assertEquals(List.of("a", "b"), issue.meta().get("expected"));
+        assertEquals("must contain [a, b]", issue.message());
+
+        var all = only(containsAll.decode(List.of(List.of("a"), List.of("c")), Path.ROOT));
+        assertEquals(List.of(List.of("a", "b"), List.of("c")), all.meta().get("expected"));
+        assertEquals(List.of(List.of("a", "b")), all.meta().get("missing"));
     }
 
     @Test
@@ -247,6 +323,19 @@ class DiagnosticTextTest {
         var issue = only(passThroughStrict().decode((Map<String, Object>) input, Path.ROOT));
         assertEquals(ErrorCodes.TYPE_MISMATCH, issue.code());
         assertEquals("Integer", issue.meta().get("actual"));
+    }
+
+    @Test
+    void strictRunsNoDecoderOnAMapWithAKeyThatIsNoName() {
+        var ran = new boolean[1];
+        Decoder<Map<String, Object>, Map<String, Object>> strict = MapDecoders.strict((in, path) -> {
+            ran[0] = true;
+            return Result.ok(in);
+        }, Set.of("a"));
+        Map<String, Object> input = new LinkedHashMap<>();
+        input.put("b\uD800", "y");
+        assertEquals(ErrorCodes.TYPE_MISMATCH, only(strict.decode(input, Path.ROOT)).code());
+        assertFalse(ran[0]);
     }
 
     private static Decoder<Map<String, Object>, Map<String, Object>> passThroughStrict() {

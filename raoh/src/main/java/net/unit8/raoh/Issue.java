@@ -64,8 +64,10 @@ public record Issue(Path path, String code, String messageKey, String message,
      * @param customMessage whether the message was explicitly set and should not be overridden by a {@link MessageResolver}
      * @throws NullPointerException     if {@code meta} or one of its keys is {@code null}
      * @throws IllegalArgumentException if the code, message key, message or a string of the metadata
-     *                                  is not text, or the metadata holds what is no value of the model
-     *                                  or a list, set or map that holds itself
+     *                                  is not text, or the metadata holds what is no value of the model,
+     *                                  a list, set or map that holds itself, a value nested deeper than
+     *                                  1000 or holding more than 100,000 values, or issues anywhere but
+     *                                  directly under a key
      */
     public Issue {
         Text.require(code, "an issue's code");
