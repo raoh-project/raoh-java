@@ -30,6 +30,21 @@ final class Fixtures {
     private Fixtures() {}
 
     /**
+     * Compiles {@code files} into {@code out} against {@code deps}. The class path and output are
+     * set on the shared file manager, so one compilation holds it from setting them to the end.
+     */
+    private static void compile(List<Path> files, List<Path> deps, Path out) throws IOException {
+        var options = List.of("--release", String.valueOf(RELEASE));
+        synchronized (FILES) {
+            FILES.setLocationFromPaths(StandardLocation.CLASS_PATH, deps);
+            FILES.setLocationFromPaths(StandardLocation.CLASS_OUTPUT, List.of(out));
+            if (!JAVAC.getTask(null, FILES, null, options, null, FILES.getJavaFileObjectsFromPaths(files)).call()) {
+                throw new IllegalStateException("fixture does not compile");
+            }
+        }
+    }
+
+    /**
      * Compiled fixture classes and a hierarchy that can load them.
      *
      * @param classes the output directory
@@ -81,14 +96,7 @@ final class Fixtures {
             Files.writeString(file, text, StandardCharsets.UTF_8);
             files.add(file);
         }
-        // Each compilation names its own class path and output, so nothing one leaves in the
-        // shared file manager reaches the next.
-        FILES.setLocationFromPaths(StandardLocation.CLASS_PATH, deps);
-        FILES.setLocationFromPaths(StandardLocation.CLASS_OUTPUT, List.of(out));
-        var options = List.of("--release", String.valueOf(RELEASE));
-        if (!JAVAC.getTask(null, FILES, null, options, null, FILES.getJavaFileObjectsFromPaths(files)).call()) {
-            throw new IllegalStateException("fixture does not compile");
-        }
+        compile(files, deps, out);
         var classpath = new ArrayList<Path>();
         classpath.add(out);
         classpath.addAll(deps);

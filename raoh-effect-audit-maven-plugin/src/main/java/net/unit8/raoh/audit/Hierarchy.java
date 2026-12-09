@@ -339,6 +339,20 @@ public final class Hierarchy implements Closeable {
             // (8, 9, A for 10, ...) that shares that version of the class. Index this release's.
             var letter = Character.toUpperCase(Character.forDigit(release, 36));
             var fs = FileSystems.newFileSystem(Path.of(System.getProperty("java.home"), "lib", "ct.sym"));
+            try {
+                return new JdkApi(release, null, index(fs, letter));
+            } catch (IOException | RuntimeException e) {
+                // Only an index that is kept keeps its file system open.
+                try {
+                    fs.close();
+                } catch (IOException closing) {
+                    e.addSuppressed(closing);
+                }
+                throw e;
+            }
+        }
+
+        private static Map<String, Path> index(FileSystem fs, char letter) throws IOException {
             var index = new HashMap<String, Path>();
             var root = fs.getRootDirectories().iterator().next();
             try (var releases = Files.list(root)) {
@@ -356,7 +370,7 @@ public final class Hierarchy implements Closeable {
                     }
                 }
             }
-            return new JdkApi(release, null, Map.copyOf(index));
+            return Map.copyOf(index);
         }
 
         int release() {

@@ -26,8 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Accumulating issues takes time in the number of issues, and what is accumulated stays an
- * immutable list (#179).
+ * Accumulating issues allocates in proportion to the number of issues, rather than copying what
+ * is accumulated at each step, and what is accumulated stays an immutable list.
  */
 class IssueAccumulationTest {
 
@@ -41,47 +41,53 @@ class IssueAccumulationTest {
     // --- Linear time, where decoders accumulate ---
 
     @Test
-    void aListOfFailingElementsIsDecodedInLinearTime() {
-        Growth.assertLinear(n -> {
+    void aListOfFailingElementsAllocatesLinearly() {
+        Result<?> result = Growth.assertLinear(n -> {
             var input = Collections.<Object>nCopies(n, "x");
             return () -> list(int_()).decode(input, Path.ROOT);
         }, MANY);
+        assertEquals(4 * MANY, assertInstanceOf(Err.class, result).issues().asList().size());
     }
 
     @Test
-    void unknownFieldsAreReportedInLinearTime() {
+    void unknownFieldsAreReportedAllocatingLinearly() {
         Decoder<Map<String, Object>, Map<String, Object>> dec = MapDecoders.strict((in, path) -> Result.ok(in), Set.of());
-        Growth.assertLinear(n -> {
+        Result<?> result = Growth.assertLinear(n -> {
             var input = new HashMap<String, Object>();
             for (int i = 0; i < n; i++) {
                 input.put("f" + i, i);
             }
             return () -> dec.decode(input, Path.ROOT);
         }, MANY);
+        assertEquals(4 * MANY, assertInstanceOf(Err.class, result).issues().asList().size());
     }
 
     @Test
-    void readingAfterEachAppendStaysLinear() {
+    void readingAfterEachAppendAllocatesLinearly() {
         // A fold that looks at what it has so far after every step.
-        Growth.assertLinear(n -> () -> {
+        Issues all = Growth.assertLinear(n -> () -> {
             Issues current = Issues.EMPTY;
             for (int i = 0; i < n; i++) {
                 current = current.add(issue(i));
+                assertEquals(issue(0), current.asList().get(0));
                 assertEquals(issue(i), current.asList().get(current.asList().size() - 1));
             }
             return current;
         }, MANY);
+        assertEquals(4 * MANY, all.asList().size());
     }
 
     @Test
-    void mergingInALoopStaysLinear() {
-        Growth.assertLinear(n -> () -> {
+    void mergingInALoopAllocatesLinearly() {
+        Issues all = Growth.assertLinear(n -> () -> {
             Issues current = Issues.EMPTY;
             for (int i = 0; i < n; i++) {
                 current = current.merge(new Issues(List.of(issue(i))));
             }
             return current;
         }, MANY);
+        assertEquals(4 * MANY, all.asList().size());
+        assertEquals(issue(4 * MANY - 1), all.asList().get(4 * MANY - 1));
     }
 
     // --- Immutable, whoever appends ---

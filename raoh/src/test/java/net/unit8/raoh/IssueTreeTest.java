@@ -155,12 +155,12 @@ class IssueTreeTest {
     void rebasingDoesNotRebuildTheTreeBelow() {
         // A failure is rebased once per level it is passed up, as nested flatMaps do, so a rebase
         // that rebuilt the tree below would make passing a deep failure up quadratic.
-        Growth.assertConstant(depth -> {
+        Issues rebased = Growth.assertConstant(depth -> {
             Issues tree = deep(depth);
             return () -> tree.rebase(Path.of("l"));
         }, 1_000);
-        // What is recorded reaches the bottom when it is read.
-        assertEquals("/l/l", bottom(deep(3).rebase(Path.of("l")).rebase(Path.of("l"))).path().toJsonPointer());
+        // What each rebase records reaches the bottom when it is read.
+        assertEquals("/l/l", bottom(rebased.rebase(Path.of("l"))).path().toJsonPointer());
     }
 
     @Test
