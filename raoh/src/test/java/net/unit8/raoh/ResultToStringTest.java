@@ -37,21 +37,48 @@ class ResultToStringTest {
     }
 
     @Test
-    void issuesErrAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplitOrReorder() {
-        String escaped = "\n\\\u0000\t\r\u001b\u007f\u0085\u009b\u2028\u2029\u061c\u202e\uD83D\uDE00";
-        String written = "\\n\\\\\\u{0}\\t\\r\\u{1b}\\u{7f}\\u{85}\\u{9b}\\u{2028}\\u{2029}\\u{61c}"
-                + "\\u{202e}\uD83D\uDE00";
+    void issuesErrAndGetOrThrowWriteALineForEachIssueAsTheSpecificationWritesIt() {
+        // Every character the specification's table escapes, as the table writes it.
+        var held = new StringBuilder("\\");
+        var written = new StringBuilder("\\\\");
+        int[][] escapedRanges = {
+            {0x0000, 0x001F}, {0x007F, 0x009F}, {0x061C, 0x061C}, {0x200E, 0x200F},
+            {0x2028, 0x202E}, {0x2066, 0x2069}};
+        for (int[] range : escapedRanges) {
+            for (int c = range[0]; c <= range[1]; c++) {
+                held.appendCodePoint(c);
+                written.append(switch (c) {
+                    case '\t' -> "\\t";
+                    case '\n' -> "\\n";
+                    case '\r' -> "\\r";
+                    default -> "\\u{" + Integer.toHexString(c) + "}";
+                });
+            }
+        }
+        // The characters just outside each range, and one outside the BMP, are written as they are.
+        var kept = new StringBuilder();
+        for (int c : new int[] {0x0020, 0x007E, 0x00A0, 0x061B, 0x061D, 0x200D, 0x2010, 0x2027,
+                0x202F, 0x2065, 0x206A, 0x1F600}) {
+            kept.appendCodePoint(c);
+        }
+        String name = "a: " + held + kept;
+        String message = "m: " + held + kept;
         var issues = new Issues(List.of(
-                Issue.of(Path.of("a: " + escaped), "x", "m: " + escaped, Map.of()),
+                Issue.of(Path.of(name), "x", message, Map.of()),
                 Issue.of(Path.of(""), "y", "e", Map.of()),
                 Issue.of(Path.ROOT, "z", "n", Map.of())));
         Result<?> result = Result.err(issues);
-        // A colon in a path is escaped, so the first colon of a line ends the path.
-        String lines = "/a\\u{3a} " + written + ": m: " + written + "\n/: e\n(root): n";
+        // A colon in a path is escaped, so the first colon of a line ends the path; U+007E is the
+        // JSON Pointer's ~0.
+        String lines = "/a\\u{3a} " + written + kept.toString().replace("~", "~0")
+                + ": m: " + written + kept + "\n/: e\n(root): n";
 
         assertEquals(lines, issues.toString());
         assertEquals("Err[" + lines + "]", result.toString());
         assertEquals("Decode failed:\n" + lines,
                 assertThrows(IllegalStateException.class, result::getOrThrow).getMessage());
+        // Writing the line leaves the issue as it was.
+        assertEquals(message, issues.asList().get(0).message());
+        assertEquals(List.of(name), issues.asList().get(0).path().segments());
     }
 }
