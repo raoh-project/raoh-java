@@ -80,16 +80,35 @@ public final class Text {
     }
 
     /**
-     * Returns {@code s} written for a line of a log, where it can hold text from the input: a
-     * backslash as two, a tab, line feed or carriage return as {@code \t}, {@code \n} or
-     * {@code \r}, and any other control character (general category Cc, DEL and C1 included) or a
-     * line or paragraph separator (U+2028, U+2029) as {@code \}{@code u{…}} with its code point in
-     * hexadecimal. No input can make one line read as two.
+     * Returns {@code s} written for a line of a log, as the Raoh Specification's "Issues in a log"
+     * writes a message: a backslash as two, a tab, line feed or carriage return as {@code \t},
+     * {@code \n} or {@code \r}, and any other control character (U+0000 to U+001F, U+007F to
+     * U+009F), a line or paragraph separator (U+2028, U+2029) or a character that overrides the
+     * bidirectional order (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to U+2069) as
+     * {@code \}{@code u{…}} with its code point in lowercase hexadecimal. Text from the input
+     * cannot make one line read as two, nor be shown in another order, and the text is read back
+     * from what is written exactly.
      *
      * @param s the string
      * @return the string as a log line writes it
      */
     public static String forLog(String s) {
+        return forLog(s, false);
+    }
+
+    /**
+     * Returns the JSON Pointer {@code pointer} written for a line of a log, as {@link #forLog}
+     * writes text and with a colon as {@code \}{@code u{3a}} too: the first colon of a line that
+     * starts with a path ends the path.
+     *
+     * @param pointer the JSON Pointer
+     * @return the pointer as a log line writes it
+     */
+    public static String pointerForLog(String pointer) {
+        return forLog(pointer, true);
+    }
+
+    private static String forLog(String s, boolean pointer) {
         var out = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -101,7 +120,8 @@ public final class Text {
                 default -> {
                     // Every character escaped here is one UTF-16 unit, so a surrogate is copied
                     // as it is.
-                    if (Character.isISOControl(c) || c == ' ' || c == ' ') {
+                    if (Character.isISOControl(c) || isSeparatorOrBidiControl(c)
+                            || pointer && c == ':') {
                         out.append("\\u{").append(Integer.toHexString(c)).append('}');
                     } else {
                         out.append(c);
@@ -110,6 +130,11 @@ public final class Text {
             }
         }
         return out.toString();
+    }
+
+    private static boolean isSeparatorOrBidiControl(char c) {
+        return c == ' ' || c == ' ' || c == '؜' || c == '‎' || c == '‏'
+                || c >= '‪' && c <= '‮' || c >= '⁦' && c <= '⁩';
     }
 
     /**

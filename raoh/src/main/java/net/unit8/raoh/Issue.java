@@ -221,10 +221,13 @@ public record Issue(Path path, String code, String messageKey, String message,
 
     /**
      * Returns this issue as one line of a log, {@code path: message}, with the root written
-     * {@code (root)}. A member name or a message can come from the input, so a backslash, a
-     * control character or a line separator in either is written as an escape, as
-     * {@link Text#forLog} says, and no input can make the line read as two. Every text of Raoh's
-     * that lists issues for a person writes each with this, one to a line.
+     * {@code (root)}, as the Raoh Specification's "Issues in a log" writes it. A member name or a
+     * message can come from the input, so a backslash, a control character, a line separator or a
+     * bidirectional override in either, and a colon in the path, is written as an escape, as
+     * {@link Text#forLog} and {@link Text#pointerForLog} say: no input can make the line read as
+     * two, show in another order, or move the colon that ends the path. Every text of Raoh's that
+     * lists issues for a person writes each with this, one to a line. A program that reads issues
+     * reads them from {@link Issues#toJsonList()} or the issue's parts rather than from this text.
      *
      * @return the line, such as {@code /name: must not be blank}
      */

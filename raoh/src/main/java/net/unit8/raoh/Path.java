@@ -201,11 +201,12 @@ public final class Path {
 
     /**
      * This path written for a line of a log: {@code root} at the root, and elsewhere its JSON
-     * Pointer with the escapes of {@link Text#forLog}, so that no member name can make one line
-     * read as two. Every text of Raoh's that names a path for a person writes it with this.
+     * Pointer as {@link Text#pointerForLog} writes it, so that no member name can make one line
+     * read as two or move the end of the path. Every text of Raoh's that names a path for a person
+     * writes it with this.
      */
     String logText(String root) {
-        return parent == null ? root : Text.forLog(toJsonPointer());
+        return parent == null ? root : Text.pointerForLog(toJsonPointer());
     }
 
     /**

@@ -37,12 +37,17 @@ class ResultToStringTest {
     }
 
     @Test
-    void issuesErrAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplit() {
+    void issuesErrAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplitOrReorder() {
+        String escaped = "\n\\\u0000\t\r\u001b\u007f\u0085\u009b\u2028\u2029\u061c\u202e\uD83D\uDE00";
+        String written = "\\n\\\\\\u{0}\\t\\r\\u{1b}\\u{7f}\\u{85}\\u{9b}\\u{2028}\\u{2029}\\u{61c}"
+                + "\\u{202e}\uD83D\uDE00";
         var issues = new Issues(List.of(
-                Issue.of(Path.of("a\nb\\c\u007f "), "x", "m\n/b: forged", Map.of()),
-                Issue.of(Path.ROOT, "y", "n", Map.of())));
+                Issue.of(Path.of("a: " + escaped), "x", "m: " + escaped, Map.of()),
+                Issue.of(Path.of(""), "y", "e", Map.of()),
+                Issue.of(Path.ROOT, "z", "n", Map.of())));
         Result<?> result = Result.err(issues);
-        String lines = "/a\\nb\\\\c\\u{7f}\\u{2028}: m\\n/b: forged\n(root): n";
+        // A colon in a path is escaped, so the first colon of a line ends the path.
+        String lines = "/a\\u{3a} " + written + ": m: " + written + "\n/: e\n(root): n";
 
         assertEquals(lines, issues.toString());
         assertEquals("Err[" + lines + "]", result.toString());

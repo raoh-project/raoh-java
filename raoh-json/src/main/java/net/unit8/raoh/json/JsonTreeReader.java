@@ -59,7 +59,7 @@ final class JsonTreeReader {
     /** Integers of at most this many digits fit a {@code long}. */
     private static final int LONG_DIGITS = 18;
 
-    /** How much of a refused number or name an exception message quotes. */
+    /** How many UTF-16 code units of a refused number or name an exception message quotes. */
     private static final int QUOTED = 40;
 
     private JsonTreeReader() {
@@ -250,7 +250,8 @@ final class JsonTreeReader {
     }
 
     /**
-     * Text from the input as an exception message quotes it: at most {@link #QUOTED} characters,
+     * Text from the input as an exception message quotes it: at most {@link #QUOTED} UTF-16 code
+     * units,
      * never ending in half a surrogate pair, and written as {@link Text#forLog} writes it, so that
      * no input can make the message read as two lines.
      */

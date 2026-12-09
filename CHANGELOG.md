@@ -39,14 +39,17 @@ detailed from the current development cycle onward.
   one to a line; `Err.toString()` is `Err[` and `]` around them, `getOrThrow()`'s message is
   `Decode failed:` and them on the lines after, and a stopped run's message writes its path the
   same way. The record forms they gave before, `Issue[path=..., code=..., ...]` and
-  `Issues[asList=[...]]`, are gone; read the components for those. A path and a message write a
-  backslash as two, a tab, line feed or carriage return as `\t`, `\n` or `\r`, and any other
-  control character or a line or paragraph separator as `\u{…}`, as Raoh for Go, PHP and Rust
-  do. The root is written `(root)` instead of `/`, which is the JSON Pointer of the member named
-  by the empty string. `Path.toString()` and `toJsonPointer()` are unchanged.
+  `Issues[asList=[...]]`, are gone; read the components for those. The text follows the Raoh
+  Specification's "Issues in a log": a path and a message write a backslash as two, a tab, line
+  feed or carriage return as `\t`, `\n` or `\r`, and any other control character, a line or
+  paragraph separator, or a character that overrides the bidirectional order (such as U+202E) as
+  `\u{…}`, and a path writes a colon as `\u{3a}`, so the first colon of a line ends its path. The
+  root is written `(root)` instead of `/`, which is the JSON Pointer of the member named by the
+  empty string. `Path.toString()` and `toJsonPointer()` are unchanged.
 - **The JSON reader's message for a duplicate member name, or a number it cannot read, quotes the
-  text on one line.** It is written with the same escapes, and the 40 characters it keeps of a
-  longer text never end in half a surrogate pair.
+  text on one line.** It is written with the same escapes, and the 40 UTF-16 code units it keeps
+  of a longer text never end in half a surrogate pair. A message Jackson's parser writes itself is
+  passed on as Jackson wrote it, as `readTree` says.
 - **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
   and every string in its metadata must be text, a sequence of Unicode scalar values; a Java
   string can hold half a surrogate pair, and such a string is refused with an
