@@ -135,7 +135,7 @@ final class JsonTreeReader {
                     Open object = open.element();
                     String name = text(parser, parser.currentName(), "A member name");
                     if (((ObjectNode) object.node).has(name)) {
-                        throw new StreamReadException(parser, "Duplicate member name \"" + quoted(name) + "\"");
+                        throw new StreamReadException(parser, "Duplicate member name " + quoted(name));
                     }
                     object.name = name;
                     token = next(parser);
@@ -249,18 +249,9 @@ final class JsonTreeReader {
                 + " is not decimal text, or its exponent is beyond what a BigDecimal holds");
     }
 
-    /**
-     * Text from the input as an exception message quotes it: at most {@link #QUOTED} UTF-16 code
-     * units,
-     * never ending in half a surrogate pair, and written as {@link Text#forLog} writes it, so that
-     * no input can make the message read as two lines.
-     */
+    /** Text from the input as an exception message quotes it, by {@link Text#quotedForLog}. */
     private static String quoted(String text) {
-        if (text.length() <= QUOTED) {
-            return Text.forLog(text);
-        }
-        int end = Character.isHighSurrogate(text.charAt(QUOTED - 1)) ? QUOTED - 1 : QUOTED;
-        return Text.forLog(text.substring(0, end)) + "...";
+        return Text.quotedForLog(text, QUOTED);
     }
 
     /** A container being filled, and the name of the member whose value comes next. */

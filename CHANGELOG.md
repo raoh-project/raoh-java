@@ -47,8 +47,10 @@ detailed from the current development cycle onward.
   root is written `(root)` instead of `/`, which is the JSON Pointer of the member named by the
   empty string. `Path.toString()` and `toJsonPointer()` are unchanged.
 - **The JSON reader's message for a duplicate member name, or a number it cannot read, quotes the
-  text on one line.** It is written with the same escapes, and the 40 UTF-16 code units it keeps
-  of a longer text never end in half a surrogate pair. A message Jackson's parser writes itself is
+  text on one line.** It is written between double quotes with the same escapes and a double
+  quote as `\"`, so a name holding one no longer ends the quotation early, and the 40 UTF-16 code
+  units it keeps of a longer text never end in half a surrogate pair, with `...` after the
+  closing quote. A message Jackson's parser writes itself is
   passed on as Jackson wrote it, as `readTree` says.
 - **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
   and every string in its metadata must be text, a sequence of Unicode scalar values; a Java

@@ -94,7 +94,9 @@ public final class Text {
      * @return the string as a log line writes it
      */
     public static String forLog(String s) {
-        return forLog(s, false);
+        var out = new StringBuilder();
+        escape(out, s, s.length(), false, false);
+        return out.toString();
     }
 
     /**
@@ -106,18 +108,43 @@ public final class Text {
      * @return the pointer as a log line writes it
      */
     public static String pointerForLog(String pointer) {
-        return forLog(pointer, true);
+        var out = new StringBuilder();
+        escape(out, pointer, pointer.length(), true, false);
+        return out.toString();
     }
 
-    private static String forLog(String s, boolean pointer) {
-        var out = new StringBuilder();
-        for (int i = 0; i < s.length(); i++) {
+    /**
+     * Returns {@code s} quoted for a log or an exception's message, as the Raoh Specification's
+     * "Issues in a log" quotes text from the input: between double quotes, written as
+     * {@link #forLog} writes it and with a double quote as {@code \"}, so that the quotation ends
+     * where it is closed. A text longer than {@code max} UTF-16 code units is quoted by its first
+     * ones, never ending in half a surrogate pair, with {@code ...} after the closing quote.
+     *
+     * @param s   the text
+     * @param max the most UTF-16 code units of it to quote, at least 2
+     * @return the quotation
+     */
+    public static String quotedForLog(String s, int max) {
+        boolean cut = s.length() > max;
+        int end = !cut ? s.length() : Character.isHighSurrogate(s.charAt(max - 1)) ? max - 1 : max;
+        var out = new StringBuilder().append('"');
+        escape(out, s, end, false, true);
+        out.append('"');
+        if (cut) {
+            out.append("...");
+        }
+        return out.toString();
+    }
+
+    private static void escape(StringBuilder out, String s, int end, boolean pointer, boolean quotation) {
+        for (int i = 0; i < end; i++) {
             char c = s.charAt(i);
             switch (c) {
                 case '\\' -> out.append("\\\\");
                 case '\t' -> out.append("\\t");
                 case '\n' -> out.append("\\n");
                 case '\r' -> out.append("\\r");
+                case '"' -> out.append(quotation ? "\\\"" : "\"");
                 default -> {
                     // Every character escaped here is one UTF-16 unit, so a surrogate is copied
                     // as it is.
@@ -130,7 +157,6 @@ public final class Text {
                 }
             }
         }
-        return out.toString();
     }
 
     private static boolean isSeparatorOrBidiControl(char c) {

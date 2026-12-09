@@ -288,14 +288,15 @@ class ReadTreeTest {
 
     @Test
     void theMessageQuotesADuplicateNameOnOneLineAndCutsNoPairInHalf() {
-        // 39 characters, then a pair the 40-character cut would split.
-        String name = "a\nb" + "c".repeat(36) + "😀z";
-        String member = "\"" + name.replace("\n", "\\n") + "\"";
+        // A double quote, a line feed and U+202E, as JSON escapes; 39 UTF-16 code units, then a
+        // pair the 40-unit cut would split.
+        String member = "\"a\\\"\\n\\u202e" + "c".repeat(35) + "\\ud83d\\ude00z\"";
 
         var e = assertThrows(StreamReadException.class,
                 () -> readTree("{" + member + ":1," + member + ":2}"));
 
-        assertTrue(e.getMessage().startsWith("Duplicate member name \"a\\nb" + "c".repeat(36) + "...\""),
+        assertTrue(e.getMessage().startsWith(
+                        "Duplicate member name \"a\\\"\\n\\u{202e}" + "c".repeat(35) + "\"...\n"),
                 e.getMessage());
     }
 
