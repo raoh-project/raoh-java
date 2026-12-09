@@ -28,6 +28,10 @@ class PathTest {
         Path fromOf = Path.of("orders", "items", "0");
         Path fromAppend = Path.ROOT.append("orders").append("items").append("0");
         assertEquals(fromAppend, fromOf);
+        assertEquals(fromOf.segments().hashCode(), fromAppend.hashCode());
+        assertNotEquals(Path.of("items", "0"), fromOf);
+        assertNotEquals(fromOf, Path.of("items", "0"));
+        assertEquals(fromOf, Path.of("orders").append(Path.of("items", "0")));
     }
 
     @Test
@@ -101,12 +105,58 @@ class PathTest {
         return tokens;
     }
 
-    /** CandidateFailures tells an empty prefix by identity with ROOT, so no other path is empty. */
+    /** A path with no segments is the root, however deep in lazy decoders the run is there. */
     @Test
-    void rootIsTheOnlyEmptyPath() {
-        assertSame(Path.ROOT, Path.ROOT.append(Path.ROOT));
-        assertFalse(Path.of("a").segments().isEmpty());
-        assertFalse(Path.ROOT.append("").segments().isEmpty());
-        assertNotSame(Path.ROOT, Path.ROOT.append(""));
+    void theRootIsThePathWithNoSegments() {
+        assertTrue(Path.ROOT.isRoot());
+        assertTrue(Path.ROOT.enterLazy().isRoot());
+        assertFalse(Path.ROOT.append("").isRoot());
+    }
+
+    /** Entering a lazy changes the run, not the location: the path still equals its location. */
+    @Test
+    void aPathOneLazyDeeperIsTheSameLocation() {
+        Path path = Path.of("a", "b");
+        Path inside = path.enterLazy();
+        assertEquals(path, inside);
+        assertEquals(path.hashCode(), inside.hashCode());
+        assertEquals("/a/b", inside.toJsonPointer());
+    }
+
+    /** A path made from one a run gave is part of that run, appended to or appending another. */
+    @Test
+    void aPathMadeFromAnotherKeepsItsRun() {
+        Path deepest = deepestAt(Path.ROOT);
+        assertThrows(EvaluationLimitExceededException.class, () -> deepest.append("x").enterLazy());
+        assertThrows(EvaluationLimitExceededException.class,
+                () -> deepest.append(Path.of("x")).enterLazy());
+        assertThrows(EvaluationLimitExceededException.class,
+                () -> deepest.append(Path.ROOT).enterLazy());
+    }
+
+    /**
+     * An issue keeps where it is and not how deep the run was there, at its own node and every
+     * node above it, and so does an issue rebased under a path a run gave.
+     */
+    @Test
+    void anIssueKeepsItsPathWithoutTheRun() {
+        Path deepest = deepestAt(Path.of("a"));
+        Issue made = Issue.of(deepest.append("b"), "c", "m");
+        Issue rebased = Issue.of(Path.of("b"), "c", "m").rebase(deepest);
+
+        for (Issue issue : List.of(made, rebased)) {
+            assertEquals(Path.of("a", "b"), issue.path());
+            deepestAt(issue.path());
+            deepestAt(issue.path().append("c"));
+        }
+    }
+
+    /** {@code path} as deep in lazy decoders as a run goes; it throws if the run was deeper already. */
+    private static Path deepestAt(Path path) {
+        Path inside = path;
+        for (int i = 0; i < Path.LAZY_DEPTH_LIMIT; i++) {
+            inside = inside.enterLazy();
+        }
+        return inside;
     }
 }

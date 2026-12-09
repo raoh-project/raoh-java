@@ -1,6 +1,7 @@
 package net.unit8.raoh.decode;
 
 import net.unit8.raoh.Err;
+import net.unit8.raoh.EvaluationLimitExceededException;
 import net.unit8.raoh.Ok;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
@@ -19,6 +20,17 @@ import java.util.function.Predicate;
  * <p>Decoders are the core building block of Raoh. They validate and transform input data,
  * accumulating all errors rather than failing on the first one.
  *
+ * <p>A decode is a run, and a run can stop before it has an answer: one that would go deeper than
+ * 128 {@link Decoders#lazy lazy} decoders throws {@link EvaluationLimitExceededException}. A
+ * stopped run is not an issue and says nothing about whether the input conforms. Any decoder can
+ * stop this way, since whether it reaches a {@code lazy} is not visible from outside it.
+ *
+ * <p>A decoder you write takes part in the run it is called in: it passes the {@code path} it was
+ * given, or one made from it with {@link Path#append(String)}, to every decoder it calls. A decoder
+ * called with {@link Path#ROOT}, a path made with {@link Path#of}, or through {@link #decode(Object)}
+ * starts a run of its own, which goes as deep as any run; how deep recursion across such runs
+ * goes is not counted.
+ *
  * @param <I> the input type (e.g., {@code JsonNode}, {@code Map<String, Object>})
  * @param <T> the decoded output type
  */
@@ -29,18 +41,23 @@ public interface Decoder<I extends @Nullable Object, T extends @Nullable Object>
      * {@link Ok} with the decoded value or {@link Err} with validation issues.
      *
      * @param in   the input to decode
-     * @param path the current path in the input structure, used for error reporting
+     * @param path where the input is, used for error reporting, and the run the decode is part
+     *             of; pass it, or a path made from it, to the decoders this one calls
      * @return the decoding result
+     * @throws EvaluationLimitExceededException if the run would go deeper than 128 {@code lazy}
+     *                                          decoders, which stops it
      */
     Result<T> decode(I in, Path path);
 
     /**
-     * Decodes the given input at the root path.
+     * Decodes the given input at the root path, as a run of its own.
      *
      * <p>Equivalent to {@code decode(in, Path.ROOT)}.
      *
      * @param in the input to decode
      * @return the decoding result
+     * @throws EvaluationLimitExceededException if the run would go deeper than 128 {@code lazy}
+     *                                          decoders, which stops it
      */
     default Result<T> decode(I in) {
         return decode(in, Path.ROOT);

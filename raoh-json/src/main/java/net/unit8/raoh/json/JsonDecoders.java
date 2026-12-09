@@ -103,6 +103,10 @@ public final class JsonDecoders {
      * {@link #float_()} read it as {@code -0.0} while {@link #int_()} still reads {@code -0} as
      * {@code 0}. Each decoder then rounds or checks the value once, as its own documentation says.
      *
+     * <p>This holds for the tree this method returns. Jackson copies a tree by writing it out as
+     * JSON text and reading it back, Java serialization included, and that copy is a tree from
+     * Jackson's {@code ObjectMapper}: {@code -0} in it is {@code 0}.
+     *
      * <p>What the tree cannot hold is refused, not dropped: an object with the same member name
      * twice, and a number whose exponent is beyond what a {@code BigDecimal} holds (such as
      * {@code 1e3000000000}). The text must hold exactly one JSON value.

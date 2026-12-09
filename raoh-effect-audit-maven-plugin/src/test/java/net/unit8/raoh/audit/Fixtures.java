@@ -1,5 +1,8 @@
 package net.unit8.raoh.audit;
 
+import javax.tools.JavaCompiler;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.StandardLocation;
 import javax.tools.ToolProvider;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -15,7 +18,31 @@ final class Fixtures {
     /** The release fixtures compile for, and whose JDK API the hierarchy reads. */
     static final int RELEASE = 25;
 
+    private static final JavaCompiler JAVAC = ToolProvider.getSystemJavaCompiler();
+
+    /**
+     * One file manager for every fixture, so the JDK API javac reads for the release is opened
+     * and read once rather than once a fixture.
+     */
+    private static final StandardJavaFileManager FILES =
+            JAVAC.getStandardFileManager(null, null, StandardCharsets.UTF_8);
+
     private Fixtures() {}
+
+    /**
+     * Compiles {@code files} into {@code out} against {@code deps}. The class path and output are
+     * set on the shared file manager, so one compilation holds it from setting them to the end.
+     */
+    private static void compile(List<Path> files, List<Path> deps, Path out) throws IOException {
+        var options = List.of("--release", String.valueOf(RELEASE));
+        synchronized (FILES) {
+            FILES.setLocationFromPaths(StandardLocation.CLASS_PATH, deps);
+            FILES.setLocationFromPaths(StandardLocation.CLASS_OUTPUT, List.of(out));
+            if (!JAVAC.getTask(null, FILES, null, options, null, FILES.getJavaFileObjectsFromPaths(files)).call()) {
+                throw new IllegalStateException("fixture does not compile");
+            }
+        }
+    }
 
     /**
      * Compiled fixture classes and a hierarchy that can load them.
@@ -61,21 +88,15 @@ final class Fixtures {
         for (var dependency : dependencies) {
             deps.add(dependency.classes());
         }
-        var args = new ArrayList<String>(List.of("-d", out.toString(), "--release", "25"));
-        if (!deps.isEmpty()) {
-            args.addAll(List.of("-cp", String.join(java.io.File.pathSeparator, deps.stream().map(Path::toString).toList())));
-        }
+        var files = new ArrayList<Path>();
         for (var entry : sources.entrySet()) {
             var file = src.resolve(entry.getKey() + ".java");
             Files.createDirectories(file.getParent());
             var text = entry.getValue().startsWith("package ") ? entry.getValue() : "package fixture;\n" + entry.getValue();
             Files.writeString(file, text, StandardCharsets.UTF_8);
-            args.add(file.toString());
+            files.add(file);
         }
-        int status = ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new));
-        if (status != 0) {
-            throw new IllegalStateException("fixture does not compile");
-        }
+        compile(files, deps, out);
         var classpath = new ArrayList<Path>();
         classpath.add(out);
         classpath.addAll(deps);

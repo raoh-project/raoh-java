@@ -27,6 +27,8 @@
 # virtually. A note after "  -- " is for the reader.
 
 [CLOSED]
+java.io.InvalidObjectException#<init>(java.lang.String)
+java.io.InvalidObjectException#<init>(java.lang.String,java.lang.Throwable)  -- stores the message and cause; calls nothing on them
 java.lang.Boolean#FALSE:java.lang.Boolean
 java.lang.Boolean#TRUE:java.lang.Boolean
 java.lang.Boolean#booleanValue():boolean
@@ -66,6 +68,7 @@ java.lang.Long#longValue():long
 java.lang.Long#parseLong(java.lang.String):long
 java.lang.Long#valueOf(long):java.lang.Long
 java.lang.MatchException#<init>(java.lang.String,java.lang.Throwable)  -- stores the cause; calls nothing on it
+java.lang.RuntimeException#<init>(java.lang.String)
 java.lang.RuntimeException#<init>(java.lang.String,java.lang.Throwable,boolean,boolean)  -- stores the message and cause; calls nothing on them
 java.lang.Math#max(int,int):int
 java.lang.Math#min(long,long):long
@@ -95,6 +98,7 @@ java.lang.String#substring(int,int):java.lang.String
 java.lang.String#toCharArray():char[]
 java.lang.String#toString():java.lang.String
 java.lang.String#valueOf(int):java.lang.String
+java.lang.String[]#clone():java.lang.Object  -- copies the array; calls nothing on the elements
 java.lang.StringBuilder#<init>()
 java.lang.StringBuilder#append(char):java.lang.StringBuilder
 java.lang.StringBuilder#append(int):java.lang.StringBuilder
@@ -264,6 +268,7 @@ tools.jackson.databind.node.StringNode#valueOf(java.lang.String):tools.jackson.d
 java.lang.String#toLowerCase(java.util.Locale):java.lang.String
 
 [DELEGATED]
+java.io.ObjectInputStream#defaultReadObject():void  -- makes the objects the stream names for the class's fields, running their own readObject
 java.lang.Class#getEnumConstants():java.lang.Object[]  -- initializes the enum class it is called on
 java.lang.ClassValue#get(java.lang.Class):java.lang.Object  -- calls the receiver's computeValue()
 java.lang.Comparable#compareTo(java.lang.Object):int

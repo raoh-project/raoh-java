@@ -13,18 +13,36 @@ import java.util.List;
  *
  * <p>Internally stored as a persistent cons-list so that {@link #append(String)} is O(1).
  * {@link #segments()} builds the flat list on each call, in time proportional to the depth.
- * {@link #ROOT} is the only path with no segments.
+ *
+ * <p>A path a decoder is given also carries how many {@link net.unit8.raoh.decode.Decoders#lazy
+ * lazy} decoders the run is inside along the chain of calls that reached it. That count is state
+ * of the run, not part of the location: {@link #equals}, {@link #hashCode}, {@link #segments()}
+ * and the JSON Pointer ignore it, and an {@link Issue} or a stopped run keeps its path without it.
+ * A decoder that calls another as part of the same run passes the path it was given, or one made
+ * from it with {@link #append(String)}; a path made with {@link #of} or {@link #ROOT} starts a run
+ * of its own.
  */
 public final class Path {
     /** The root path (empty segments). */
-    public static final Path ROOT = new Path(null, null);
+    public static final Path ROOT = new Path(null, null, 0);
+
+    /** The deepest a run goes into {@code lazy} decoders. */
+    static final int LAZY_DEPTH_LIMIT = 128;
 
     private final @Nullable Path parent;
     private final @Nullable String head;
 
-    private Path(@Nullable Path parent, @Nullable String head) {
+    /**
+     * How many {@code lazy} decoders the run is inside. Only the path a decoder is given has its
+     * count read; the count of a parent is read by nothing, since a path never gives out its
+     * parent.
+     */
+    private final int lazyDepth;
+
+    private Path(@Nullable Path parent, @Nullable String head, int lazyDepth) {
         this.parent = parent;
         this.head = head;
+        this.lazyDepth = lazyDepth;
     }
 
     /**
@@ -57,22 +75,86 @@ public final class Path {
      * @throws IllegalArgumentException if {@code segment} holds half a surrogate pair
      */
     public Path append(String segment) {
-        return new Path(this, Text.require(segment, "a path segment"));
+        return new Path(this, Text.require(segment, "a path segment"), lazyDepth);
     }
 
     /**
      * Appends all segments of another path to this path.
+     *
+     * <p>The result is part of the run this path is part of; the other path's run is not.
      *
      * @param other the path to append
      * @return a new combined path
      */
     public Path append(Path other) {
         var result = this;
-        for (var seg : other.segments()) {
+        // A rebased issue appends its path once per level it is passed up, so no list is made.
+        for (var seg : other.segmentArray()) {
             // The other path's segments were checked when it was made.
-            result = new Path(result, seg);
+            result = new Path(result, seg, lazyDepth);
         }
         return result;
+    }
+
+    /**
+     * The segments in order, in an array of their exact number, read off the chain with no list
+     * made.
+     *
+     * @return a new array of the segments
+     */
+    String[] segmentArray() {
+        int count = 0;
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
+            count++;
+        }
+        var heads = new String[count];
+        int i = count;
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
+            // Only the root has no head, and the walk stops before it.
+            String head = cur.head;
+            if (head != null) {
+                heads[--i] = head;
+            }
+        }
+        return heads;
+    }
+
+    /**
+     * Whether this is the root of the input: a path with no segments.
+     *
+     * @return {@code true} if this path has no segments
+     */
+    public boolean isRoot() {
+        return parent == null;
+    }
+
+    /**
+     * The path a {@code lazy} decoder hands the decoder it supplies: this location, one
+     * {@code lazy} deeper in the run.
+     *
+     * <p>Only {@link net.unit8.raoh.decode.Decoders#lazy} calls it.
+     *
+     * @return this location, one {@code lazy} deeper
+     * @throws EvaluationLimitExceededException if the run is already as deep in {@code lazy}
+     *                                          decoders as it goes, which stops the run
+     */
+    public Path enterLazy() {
+        if (lazyDepth >= LAZY_DEPTH_LIMIT) {
+            throw new EvaluationLimitExceededException(LAZY_DEPTH_LIMIT, this);
+        }
+        return new Path(parent, head, lazyDepth + 1);
+    }
+
+    /**
+     * This location without the state of the run it was given in, as an issue keeps it.
+     *
+     * @return this location, part of no run
+     */
+    Path located() {
+        if (lazyDepth == 0) {
+            return this;
+        }
+        return parent == null ? ROOT : new Path(parent, head, 0);
     }
 
     /**
@@ -126,11 +208,34 @@ public final class Path {
     public boolean equals(@Nullable Object o) {
         if (this == o) return true;
         if (!(o instanceof Path other)) return false;
-        return segments().equals(other.segments());
+        // Both chains are walked from the last segment; a node they share ends the walk, since
+        // everything above it is the same.
+        Path a = this;
+        Path b = other;
+        while (a.parent != null && b.parent != null) {
+            if (a == b) return true;
+            String ha = a.head;
+            if (ha == null || !ha.equals(b.head)) return false;
+            a = a.parent;
+            b = b.parent;
+        }
+        return a.parent == null && b.parent == null;
     }
 
+    /**
+     * The hash code of {@link #segments()}, worked out from the chain without making the list.
+     */
     @Override
     public int hashCode() {
-        return segments().hashCode();
+        // List.hashCode is 31^n plus each segment's hash times 31 to the number of segments after
+        // it; walking from the last segment, that power is the one built up so far.
+        int hash = 0;
+        int power = 1;
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
+            String h = cur.head;
+            hash += power * (h == null ? 0 : h.hashCode());
+            power *= 31;
+        }
+        return hash + power;
     }
 }

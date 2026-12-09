@@ -3,6 +3,7 @@ package net.unit8.raoh.decode;
 import net.unit8.raoh.CodePointOrder;
 import net.unit8.raoh.Err;
 import net.unit8.raoh.ErrorCodes;
+import net.unit8.raoh.EvaluationLimitExceededException;
 import net.unit8.raoh.Issue;
 import net.unit8.raoh.Issues;
 import net.unit8.raoh.MessageKeys;
@@ -536,13 +537,26 @@ public final class Decoders {
     /**
      * Creates a lazily-evaluated decoder. Useful for recursive decoder definitions.
      *
+     * <p>A run goes at most 128 {@code lazy} decoders deep, counted along the chain of calls that
+     * reached it; the depth one field, element or candidate reaches is not carried to the next.
+     * A run that would enter the 129th stops there, without calling {@code supplier}: it throws
+     * {@link EvaluationLimitExceededException}, which is not an issue, so no decoder recovers from
+     * it or tries another candidate. A decoder that calls another as part of the same run passes
+     * it the {@link Path} it was given, or one made from it; a decode started from a fresh path is
+     * a new run with its own limit, and recursion across such runs is not counted. The limit bounds
+     * recursion through {@code lazy}; it does not promise that every decoder fits on the stack.
+     *
      * @param <I>      the input type
      * @param <T>      the output type
      * @param supplier supplies the decoder on each invocation
      * @return a lazy decoder
      */
     public static <I extends @Nullable Object, T> Decoder<I, T> lazy(Supplier<Decoder<I, T>> supplier) {
-        return (in, path) -> supplier.get().decode(in, path);
+        return (in, path) -> {
+            // Entered first, so a run past the limit never calls the supplier.
+            Path inside = path.enterLazy();
+            return supplier.get().decode(in, inside);
+        };
     }
 
     /**

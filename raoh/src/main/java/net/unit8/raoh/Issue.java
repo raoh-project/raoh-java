@@ -73,6 +73,9 @@ public record Issue(Path path, String code, String messageKey, String message,
      *                                  than it does, or issues anywhere but directly under a key
      */
     public Issue {
+        // An issue says where the input does not conform; how deep the run was there is not part
+        // of that, and a path kept with it would carry one run's state into another.
+        path = path.located();
         Text.require(code, "an issue's code");
         Text.require(messageKey, "an issue's message key");
         Text.require(message, "an issue's message");
@@ -190,12 +193,14 @@ public record Issue(Path path, String code, String messageKey, String message,
         if (!IssueTree.holdsIssues(this)) {
             return rebasedAlone(prefix);
         }
+        // The issues below keep the prefix until they are read, so it is kept as a location.
+        Path at = prefix.located();
         // The issues below record the prefix and apply it when read: rebasing runs once per level
         // a failure is passed up, and rebuilding the whole tree each time would be quadratic.
         var rebasedMeta = new LinkedHashMap<String, Object>();
         meta.forEach((key, value) -> rebasedMeta.put(key,
-                value instanceof IssueBearingMeta nested ? nested.rebased(prefix) : value));
-        return new Issue(prefix.append(path), code, messageKey, message, rebasedMeta, customMessage);
+                value instanceof IssueBearingMeta nested ? nested.rebased(at) : value));
+        return new Issue(at.append(path), code, messageKey, message, rebasedMeta, customMessage);
     }
 
     // The steps below change this issue alone and leave the issues its metadata holds as they

@@ -1,24 +1,50 @@
 package net.unit8.raoh.internal;
 
+import net.unit8.raoh.TextCases;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Random;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DecimalConversionTest {
 
     /** The form toDecimal() accepted before DecimalConversion, as the regular expression it was. */
     private static final Pattern FORM = Pattern.compile(
             "[+-]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?");
+
+    private static final List<String> SIGNS = List.of("", "+", "-");
+
+    /** Coefficients of each shape: digits on one side of the point or both, and zeros. */
+    private static final List<String> SHAPES = List.of("0", "7", "12.5", "5.", ".5", "000.000");
+
+    /**
+     * A coefficient of each shape, and one built each other way: a BigInteger read whole, and
+     * one read in parts. The sign and the exponent are read alike whichever way it is built.
+     */
+    private static final List<String> BUILT = concat(SHAPES, List.of("9".repeat(19), digits(1025)));
+
+    /**
+     * Coefficients on both sides of each length where the way it is built changes: 18 and 19
+     * digits, where a long stops holding them, leading zeros counted; 1024 and 1025, where the
+     * digits start to be read in parts; 2048, 2049 and 4097, where a part is split again. Runs of
+     * zeros put zeros at the head of every low part, and make every low part zero.
+     */
+    private static final List<String> LENGTHS = List.of(
+            "9".repeat(18), "9".repeat(19), "0".repeat(18), "0".repeat(18) + "1", "99999999.9999999999",
+            ".9999999999999999999", digits(1024), digits(1025), digits(2048), digits(2049), digits(4097),
+            "1" + "0".repeat(2047) + "1", "1" + "0".repeat(4095) + "1", "1" + "0".repeat(4096),
+            digits(1500) + "." + digits(600));
+
+    /** Exponents of each shape, and ones that put the scale at and past the ends of the int range. */
+    private static final List<String> EXPONENTS = List.of(
+            "", "e0", "E+3", "e-4", "e0007", "e2147483647", "E-2147483647", "e-2147483648", "e2147483649");
 
     /** {@code new BigDecimal(text)} where the form holds, or null where it throws. */
     private static BigDecimal expected(String text) {
@@ -34,39 +60,14 @@ class DecimalConversionTest {
 
     /**
      * The value, scale included, is the one {@code new BigDecimal(String)} gives, for text of every
-     * shape the form has: signs, points on either side, long runs of digits, and exponents up to
-     * and past where the scale leaves the int range.
+     * shape the form has: each sign and exponent with a coefficient built each way, and each
+     * length where the way changes.
      */
     @Test
     void readsWhatBigDecimalReads() {
-        var random = new Random(161);
         var wrong = new ArrayList<String>();
-        for (int i = 0; i < 50_000; i++) {
-            var text = new StringBuilder();
-            switch (random.nextInt(3)) {
-                case 1 -> text.append('+');
-                case 2 -> text.append('-');
-                default -> { }
-            }
-            text.append(digits(random, random.nextInt(4) == 0 ? random.nextInt(3000) : random.nextInt(25)));
-            if (random.nextBoolean()) {
-                text.append('.').append(digits(random, random.nextInt(25)));
-            }
-            if (random.nextBoolean()) {
-                text.append(random.nextBoolean() ? 'e' : 'E');
-                switch (random.nextInt(3)) {
-                    case 1 -> text.append('+');
-                    case 2 -> text.append('-');
-                    default -> { }
-                }
-                text.append(switch (random.nextInt(4)) {
-                    case 0 -> String.valueOf(Integer.MAX_VALUE - random.nextInt(40));
-                    case 1 -> String.valueOf(Integer.MAX_VALUE + 1L + random.nextInt(40));
-                    case 2 -> "0000" + random.nextInt(100);
-                    default -> String.valueOf(random.nextInt(1000));
-                });
-            }
-            check(wrong, text.toString());
+        for (String text : concat(TextCases.product(SIGNS, BUILT, EXPONENTS), LENGTHS)) {
+            check(wrong, text);
         }
         assertEquals(List.of(), wrong);
     }
@@ -74,35 +75,18 @@ class DecimalConversionTest {
     /** Text outside the form is refused exactly where the regular expression refused it. */
     @Test
     void refusesWhatTheFormRefuses() {
-        var random = new Random(1610);
-        var alphabet = "0123456789+-.eE x١";
         var wrong = new ArrayList<String>();
-        for (int i = 0; i < 200_000; i++) {
-            var text = new StringBuilder();
-            for (int n = random.nextInt(9); n > 0; n--) {
-                text.append(alphabet.charAt(random.nextInt(alphabet.length())));
+        // One edit away from text in the form is where text leaves it.
+        for (String text : TextCases.product(SIGNS, SHAPES, List.of("", "e3", "E-4"))) {
+            for (String edited : TextCases.oneEditAway(text, "01+-.eE x١")) {
+                check(wrong, edited);
             }
-            check(wrong, text.toString());
         }
         for (var text : List.of("", "+", "-", ".", "+.", "e3", ".e3", "1e", "1e+", "1..2", "1.2.3",
                 "١٢", "1 ", " 1", "NaN", "Infinity", "0x10", "1_000")) {
             check(wrong, text);
         }
         assertEquals(List.of(), wrong);
-    }
-
-    /** Up to 18 digits the coefficient is built in a long; from 19 on, as a BigInteger. */
-    @Test
-    void readsBothSidesOfTheLongCoefficient() {
-        var wrong = new ArrayList<String>();
-        for (String text : List.of(
-                "999999999999999999", "-999999999999999999", "9999999999999999999", "-9999999999999999999",
-                "99999999.9999999999", "99999999.99999999999", "-.999999999999999999", ".9999999999999999999",
-                "000000000000000000", "0000000000000000001", "123456789012345678e-5", "1234567890123456789E+5",
-                "9223372036854775807", "-9223372036854775808", "1.", "-0.000000000000000001")) {
-            check(wrong, text);
-        }
-        assertTrue(wrong.isEmpty(), String.join("\n", wrong));
     }
 
     /** A value conversion: the sign of a zero is not a BigDecimal's to keep. */
@@ -126,15 +110,15 @@ class DecimalConversionTest {
     }
 
     /**
-     * Not a performance contract: a bound loose enough that only the quadratic reading it replaced
-     * fails it. Four million digits took over three minutes that way, and about a second this way.
+     * Not a performance contract: a bound only the quadratic reading it replaced fails. Half a
+     * million digits take that reading, {@code new BigDecimal(String)}, over four seconds, and
+     * this one about sixty milliseconds.
      */
     @Test
-    void millionsOfDigitsAreNotReadInQuadraticTime() {
-        var random = new Random(4);
-        var text = "1" + digits(random, 3_999_999);
-        var read = assertTimeoutPreemptively(Duration.ofSeconds(60), () -> DecimalConversion.toBigDecimal(text));
-        assertEquals(4_000_000, read.precision(), "every digit is held");
+    void halfAMillionDigitsAreNotReadInQuadraticTime() {
+        var text = digits(500_000);
+        var read = assertTimeoutPreemptively(Duration.ofSeconds(1), () -> DecimalConversion.toBigDecimal(text));
+        assertEquals(500_000, read.precision(), "every digit is held");
         assertEquals(0, read.scale());
     }
 
@@ -148,11 +132,14 @@ class DecimalConversionTest {
         }
     }
 
-    private static String digits(Random random, int count) {
-        var out = new StringBuilder(count);
-        for (int i = 0; i < count; i++) {
-            out.append((char) ('0' + random.nextInt(10)));
-        }
-        return out.toString();
+    /** {@code count} digits, every one of them used, with no zero at the head. */
+    private static String digits(int count) {
+        return "1234567890".repeat(count / 10 + 1).substring(0, count);
+    }
+
+    private static List<String> concat(List<String> first, List<String> second) {
+        var all = new ArrayList<>(first);
+        all.addAll(second);
+        return all;
     }
 }

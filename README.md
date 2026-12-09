@@ -591,6 +591,16 @@ self[0] = combine(
 ).map(Comment::new);
 ```
 
+A run goes at most 128 `lazy` decoders deep along one chain of calls, as the Raoh Specification's
+`evaluation.md` fixes for every implementation. Input nested deeper, or a `lazy` that reaches
+itself without reading any input, stops the run with `EvaluationLimitExceededException`, which
+names the limit and the path of the `lazy` it did not enter. A stopped run is not an issue:
+`recover` does not replace it and `oneOf` does not try another candidate. The limit bounds
+recursion through `lazy`; it does not promise that every decoder fits on the stack. A decoder you
+write yourself passes the `Path` it was given to the decoders it calls. A decode started from a
+fresh path, such as `Path.ROOT`, begins a new run with its own limit; recursion across such runs
+is not counted.
+
 ### `oneOf(...)`
 
 Use `oneOf(...)` for union-like decoding:
