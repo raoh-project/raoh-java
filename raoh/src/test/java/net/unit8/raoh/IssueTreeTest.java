@@ -154,11 +154,11 @@ class IssueTreeTest {
 
     @Test
     void rebasingDoesNotRebuildTheTreeBelow() {
-        // A failure DEPTH levels deep passed up LEVELS times, each rebasing it, as nested flatMaps
-        // do. Rebuilding the tree below each time would copy LEVELS × DEPTH issues; recording the
+        // A failure 10,000 levels deep passed up 1,000 times, each rebasing it, as nested flatMaps
+        // do. Rebuilding the tree below each time would copy ten million issues; recording the
         // prefix copies none of them. The limit is far above the second and far below the first.
         int levels = 1_000;
-        Issues tree = deep();
+        Issues tree = deep(10_000);
         Issues rebased = assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
             Issues current = tree;
             for (int i = 0; i < levels; i++) {
@@ -237,12 +237,10 @@ class IssueTreeTest {
 
     // --- depth ---
 
-    private static final int DEPTH = 10_000;
-
-    /** A one_of_failed issue whose only candidate failed with one, DEPTH levels down to a map size issue. */
-    private static Issues deep() {
+    /** A one_of_failed issue whose only candidate failed with one, {@code depth} levels down to a map size issue. */
+    private static Issues deep(int depth) {
         Issues current = assertInstanceOf(Err.class, map(int_()).minSize(2).decode(Map.of("a", 1), Path.ROOT)).issues();
-        for (int i = 0; i < DEPTH; i++) {
+        for (int i = 0; i < depth; i++) {
             current = new Issues(List.of(Issue.of(Path.ROOT, ErrorCodes.ONE_OF_FAILED, "no variant matched",
                     Map.of("candidates", new CandidateFailures(List.of(current))))));
         }
@@ -252,8 +250,7 @@ class IssueTreeTest {
     /** The issue at the bottom, reached through the issues each level holds. */
     private static Issue bottom(Issues top) {
         Issues current = top;
-        for (int i = 0; i < DEPTH; i++) {
-            var failures = assertInstanceOf(CandidateFailures.class, current.asList().get(0).meta().get("candidates"));
+        while (current.asList().get(0).meta().get("candidates") instanceof CandidateFailures failures) {
             current = failures.children().get(0);
         }
         return current.asList().get(0);
@@ -263,17 +260,20 @@ class IssueTreeTest {
     @SuppressWarnings("unchecked")
     private static Map<String, Object> bottom(List<Map<String, Object>> serialized) {
         List<Map<String, Object>> current = serialized;
-        for (int i = 0; i < DEPTH; i++) {
-            var meta = (Map<String, Object>) current.get(0).get("meta");
-            var candidates = (List<Map<String, Object>>) meta.get("candidates");
-            current = (List<Map<String, Object>>) candidates.get(0).get("issues");
+        while (current.get(0).get("meta") instanceof Map<?, ?> meta
+                && meta.get("candidates") instanceof List<?> candidates) {
+            current = (List<Map<String, Object>>) ((Map<?, ?>) candidates.get(0)).get("issues");
         }
         return current.get(0);
     }
 
     @Test
-    void aDeepTreeIsWalkedWithoutTheCallStack() {
-        Issues tree = deep();
+    void aDeepTreeIsWalkedWithoutTheCallStack() throws InterruptedException {
+        SmallStack.run(IssueTreeTest::walkADeepTree);
+    }
+
+    private static void walkADeepTree() {
+        Issues tree = deep(SmallStack.DEPTH);
         String japanese = BUNDLE.resolve(bottom(tree), Locale.JAPANESE);
 
         assertEquals("must have at least 2 elements", bottom(tree.resolve(MessageResolver.DEFAULT)).message());

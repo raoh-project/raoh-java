@@ -372,21 +372,23 @@ class ReadTreeTest {
     }
 
     @Test
-    void depthDoesNotReachTheCallStack() {
-        int depth = 200_000;
+    void depthDoesNotReachTheCallStack() throws InterruptedException {
+        int depth = SmallStack.DEPTH;
         String json = "[".repeat(depth) + "]".repeat(depth);
         JsonFactory deep = JsonFactory.builder()
                 .streamReadConstraints(StreamReadConstraints.builder().maxNestingDepth(depth).build())
                 .build();
-        JsonNode node;
-        try (JsonParser parser = deep.createParser(ObjectReadContext.empty(), json)) {
-            node = readTree(parser);
-        }
-        int seen = 1;
-        for (JsonNode at = node; at.size() > 0; at = at.get(0)) {
-            seen++;
-        }
-        assertEquals(depth, seen);
+        SmallStack.run(() -> {
+            JsonNode node;
+            try (JsonParser parser = deep.createParser(ObjectReadContext.empty(), json)) {
+                node = readTree(parser);
+            }
+            int seen = 1;
+            for (JsonNode at = node; at.size() > 0; at = at.get(0)) {
+                seen++;
+            }
+            assertEquals(depth, seen);
+        });
     }
 
     // --- A mapper's tree, for contrast ---

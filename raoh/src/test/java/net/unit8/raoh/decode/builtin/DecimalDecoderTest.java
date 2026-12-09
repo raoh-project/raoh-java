@@ -1,10 +1,14 @@
 package net.unit8.raoh.decode.builtin;
 
 import net.unit8.raoh.ErrorCodes;
+import net.unit8.raoh.Ok;
+import net.unit8.raoh.Path;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.util.ArrayList;
+import java.util.List;
 
 import static net.unit8.raoh.decode.ObjectDecoders.decimal;
 import static net.unit8.raoh.decode.builtin.BuiltinTestSupport.decodeErr;
@@ -151,23 +155,26 @@ class DecimalDecoderTest {
      */
     @Test
     void multipleOfAgreesWithRemainderWhereRemainderWorks() {
-        var random = new java.util.Random(168);
-        var disagree = new java.util.ArrayList<String>();
-        for (int i = 0; i < 20_000; i++) {
-            var value = new BigDecimal(BigInteger.valueOf(random.nextInt(2_000_001) - 1_000_000)
-                    .multiply(BigInteger.TEN.pow(random.nextInt(4))), random.nextInt(41) - 20);
-            BigDecimal divisor;
-            do {
-                divisor = new BigDecimal(BigInteger.valueOf(random.nextInt(2001) - 1000), random.nextInt(41) - 20);
-            } while (divisor.signum() == 0);
-            boolean expected = value.remainder(divisor).signum() == 0;
-            boolean actual = decimal().multipleOf(divisor).decode(value, net.unit8.raoh.Path.ROOT)
-                    instanceof net.unit8.raoh.Ok<?>;
-            if (expected != actual) {
-                disagree.add(value + " % " + divisor + ": remainder says " + expected);
+        // What the check tells apart: a zero value; the divisor's scale above, at or below the
+        // value's; below it, by more or fewer places than the zeros the value ends in; each sign;
+        // a multiple and not.
+        var disagree = new ArrayList<String>();
+        for (long unscaledValue : List.of(0L, 7L, -7L, 3L, 35L, 120L, -1200L)) {
+            for (int valueScale : List.of(-2, 0, 1, 3)) {
+                for (long unscaledDivisor : List.of(1L, -3L, 7L, 12L, 70L)) {
+                    for (int divisorScale : List.of(-1, 0, 2)) {
+                        var value = BigDecimal.valueOf(unscaledValue, valueScale);
+                        var divisor = BigDecimal.valueOf(unscaledDivisor, divisorScale);
+                        boolean expected = value.remainder(divisor).signum() == 0;
+                        boolean actual = decimal().multipleOf(divisor).decode(value, Path.ROOT) instanceof Ok<?>;
+                        if (expected != actual) {
+                            disagree.add(value + " % " + divisor + ": remainder says " + expected);
+                        }
+                    }
+                }
             }
         }
-        assertEquals(java.util.List.of(), disagree);
+        assertEquals(List.of(), disagree);
     }
 
     @Test

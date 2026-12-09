@@ -2,6 +2,7 @@ package net.unit8.raoh.audit;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.lang.classfile.ClassFile;
 import java.lang.classfile.ClassModel;
 import java.lang.reflect.AccessFlag;
@@ -18,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Stream;
 
@@ -74,9 +76,7 @@ public final class Hierarchy implements Closeable {
                 jar.getRootDirectories().forEach(roots::add);
             }
         }
-        var jdk = JdkApi.open(release);
-        jdk.fileSystem().ifPresent(opened::add);
-        return new Hierarchy(List.copyOf(roots), List.copyOf(opened), jdk);
+        return new Hierarchy(List.copyOf(roots), List.copyOf(opened), JdkApi.open(release));
     }
 
     @Override
@@ -295,27 +295,46 @@ public final class Hierarchy implements Closeable {
      * release, {@code lib/ct.sym} for an earlier one.
      */
     private static final class JdkApi {
+        /**
+         * The API of each earlier release read so far. Indexing it walks every class of ct.sym,
+         * and the data does not change while the JVM runs, so every hierarchy over the release
+         * shares one index and the file system it reads, which stays open with the JVM.
+         */
+        private static final Map<Integer, JdkApi> INDEXED = new ConcurrentHashMap<>();
+
         private final int release;
         private final Path packages;
         private final Map<String, Path> signatures;
-        private final FileSystem fileSystem;
 
-        private JdkApi(int release, Path packages, Map<String, Path> signatures, FileSystem fileSystem) {
+        private JdkApi(int release, Path packages, Map<String, Path> signatures) {
             this.release = release;
             this.packages = packages;
             this.signatures = signatures;
-            this.fileSystem = fileSystem;
         }
 
         static JdkApi open(int release) throws IOException {
             int running = Runtime.version().feature();
             if (release == running) {
                 var jrt = FileSystems.getFileSystem(URI.create("jrt:/"));
-                return new JdkApi(release, jrt.getPath("/packages"), null, null);
+                return new JdkApi(release, jrt.getPath("/packages"), null);
             }
             if (release > running) {
                 throw new IOException("cannot read the JDK " + release + " API on JDK " + running);
             }
+            try {
+                return INDEXED.computeIfAbsent(release, r -> {
+                    try {
+                        return indexed(r);
+                    } catch (IOException e) {
+                        throw new UncheckedIOException(e);
+                    }
+                });
+            } catch (UncheckedIOException e) {
+                throw e.getCause();
+            }
+        }
+
+        private static JdkApi indexed(int release) throws IOException {
             // ct.sym holds <releases>/<module>/<path>.sig, the directory naming every release
             // (8, 9, A for 10, ...) that shares that version of the class. Index this release's.
             var letter = Character.toUpperCase(Character.forDigit(release, 36));
@@ -337,15 +356,11 @@ public final class Hierarchy implements Closeable {
                     }
                 }
             }
-            return new JdkApi(release, null, Map.copyOf(index), fs);
+            return new JdkApi(release, null, Map.copyOf(index));
         }
 
         int release() {
             return release;
-        }
-
-        Optional<FileSystem> fileSystem() {
-            return Optional.ofNullable(fileSystem);
         }
 
         /**

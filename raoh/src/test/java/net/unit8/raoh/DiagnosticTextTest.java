@@ -159,65 +159,55 @@ class DiagnosticTextTest {
 
     @Test
     void metadataAlreadyHeldIsPutElsewhereWithoutACopyAndWithinTheDepth() throws InterruptedException {
-        // On a thread with a small stack: nesting as deep as metadata may takes none of the
-        // caller's call stack, whatever thread the caller runs on.
-        var failure = new Throwable[1];
-        var thread = new Thread(null, () -> {
-            try {
-                Object deep = 1;
-                for (int i = 0; i < 999; i++) {
-                    deep = List.of(deep);
-                }
-                // A list whose first element nests 999 deep and whose second holds one value.
-                Object pair = Issue.of(Path.ROOT, "c", "m", Map.of("v", List.of(deep, List.of(1)))).meta().get("v");
-                Object held = ((List<?>) pair).getFirst();
-                assertSame(held, Issue.of(Path.ROOT, "c", "m", Map.of("w", held)).meta().get("w"));
-                assertThrows(IllegalArgumentException.class,
-                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", List.of(List.of(held)))));
-                assertThrows(IllegalArgumentException.class,
-                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", Optional.of(Optional.of(held)))));
-                assertEquals(2, assertInstanceOf(List.class, MetaValues.plain(pair)).size());
-
-                // The second element takes one level of its own, whatever its sibling takes.
-                Object shallow = ((List<?>) pair).get(1);
-                for (int i = 0; i < 999; i++) {
-                    shallow = List.of(shallow);
-                }
-                Object placed = shallow;
-                Issue.of(Path.ROOT, "c", "m", Map.of("w", placed));
-
-                Object optionals = 1;
-                for (int i = 0; i < 1001; i++) {
-                    optionals = Optional.of(optionals);
-                }
-                Object tooDeep = optionals;
-                assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
-
-                // A set of it is made, compared, hashed and serialized without its elements' own
-                // equals or hashCode, which would walk them on the call stack.
-                Set<Object> holdsDeep = Collections.newSetFromMap(new IdentityHashMap<>());
-                holdsDeep.add(deep);
-                var inSet = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
-                var again = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
-                assertEquals(inSet, again);
-                assertEquals(inSet.hashCode(), again.hashCode());
-                new Issues(List.of(inSet)).toJsonList();
-                Object twin = 1;
-                for (int i = 0; i < 999; i++) {
-                    twin = List.of(twin);
-                }
-                holdsDeep.add(twin);
-                assertThrows(IllegalArgumentException.class,
-                        () -> Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep)));
-            } catch (Throwable t) {
-                failure[0] = t;
+        // Nesting as deep as metadata may takes none of the caller's call stack, whatever thread
+        // the caller runs on.
+        SmallStack.run(() -> {
+            Object deep = 1;
+            for (int i = 0; i < 999; i++) {
+                deep = List.of(deep);
             }
-        }, "small stack", 128 * 1024);
-        thread.start();
-        thread.join();
-        if (failure[0] != null) {
-            throw new AssertionError(failure[0]);
-        }
+            // A list whose first element nests 999 deep and whose second holds one value.
+            Object pair = Issue.of(Path.ROOT, "c", "m", Map.of("v", List.of(deep, List.of(1)))).meta().get("v");
+            Object held = ((List<?>) pair).getFirst();
+            assertSame(held, Issue.of(Path.ROOT, "c", "m", Map.of("w", held)).meta().get("w"));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", List.of(List.of(held)))));
+            assertThrows(IllegalArgumentException.class,
+                    () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", Optional.of(Optional.of(held)))));
+            assertEquals(2, assertInstanceOf(List.class, MetaValues.plain(pair)).size());
+
+            // The second element takes one level of its own, whatever its sibling takes.
+            Object shallow = ((List<?>) pair).get(1);
+            for (int i = 0; i < 999; i++) {
+                shallow = List.of(shallow);
+            }
+            Object placed = shallow;
+            Issue.of(Path.ROOT, "c", "m", Map.of("w", placed));
+
+            Object optionals = 1;
+            for (int i = 0; i < 1001; i++) {
+                optionals = Optional.of(optionals);
+            }
+            Object tooDeep = optionals;
+            assertThrows(IllegalArgumentException.class, () -> Issue.of(Path.ROOT, "c", "m", Map.of("w", tooDeep)));
+
+            // A set of it is made, compared, hashed and serialized without its elements' own
+            // equals or hashCode, which would walk them on the call stack.
+            Set<Object> holdsDeep = Collections.newSetFromMap(new IdentityHashMap<>());
+            holdsDeep.add(deep);
+            var inSet = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
+            var again = Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep));
+            assertEquals(inSet, again);
+            assertEquals(inSet.hashCode(), again.hashCode());
+            new Issues(List.of(inSet)).toJsonList();
+            Object twin = 1;
+            for (int i = 0; i < 999; i++) {
+                twin = List.of(twin);
+            }
+            holdsDeep.add(twin);
+            assertThrows(IllegalArgumentException.class,
+                    () -> Issue.of(Path.ROOT, "c", "m", Map.of("s", holdsDeep)));
+        });
     }
 
     @Test
@@ -321,28 +311,18 @@ class DiagnosticTextTest {
 
     @Test
     void issuesOfCandidatesNestedDeepAreComparedAndHashedOffTheCallStack() throws InterruptedException {
-        var failure = new Throwable[1];
-        var thread = new Thread(null, () -> {
-            try {
-                Issue a = Issue.of(Path.ROOT, "c", "m");
-                Issue b = Issue.of(Path.ROOT, "c", "m");
-                for (int i = 0; i < 1000; i++) {
-                    a = Issue.of(Path.ROOT, "one_of_failed", "m",
-                            Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(a))))));
-                    b = Issue.of(Path.ROOT, "one_of_failed", "m",
-                            Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(b))))));
-                }
-                assertEquals(a.hashCode(), b.hashCode());
-                assertEquals(a, b);
-            } catch (Throwable t) {
-                failure[0] = t;
+        SmallStack.run(() -> {
+            Issue a = Issue.of(Path.ROOT, "c", "m");
+            Issue b = Issue.of(Path.ROOT, "c", "m");
+            for (int i = 0; i < SmallStack.DEPTH; i++) {
+                a = Issue.of(Path.ROOT, "one_of_failed", "m",
+                        Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(a))))));
+                b = Issue.of(Path.ROOT, "one_of_failed", "m",
+                        Map.of("candidates", new CandidateFailures(List.of(new Issues(List.of(b))))));
             }
-        }, "small stack", 128 * 1024);
-        thread.start();
-        thread.join();
-        if (failure[0] != null) {
-            throw new AssertionError(failure[0]);
-        }
+            assertEquals(a.hashCode(), b.hashCode());
+            assertEquals(a, b);
+        });
     }
 
     @Test
