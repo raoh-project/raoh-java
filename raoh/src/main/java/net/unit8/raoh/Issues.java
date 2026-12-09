@@ -214,4 +214,21 @@ public record Issues(List<Issue> asList) {
                         Collectors.toList()
                 ));
     }
+
+    /**
+     * Returns the issues one to a line, each as {@link Issue#toString()} writes it, so that no
+     * input can make one issue read as two; no issues are the empty string.
+     *
+     * @return the lines, separated by a line feed
+     */
+    @Override
+    public String toString() {
+        var lines = new StringBuilder();
+        String separator = "";
+        for (Issue issue : asList) {
+            lines.append(separator).append(issue.toString());
+            separator = "\n";
+        }
+        return lines.toString();
+    }
 }

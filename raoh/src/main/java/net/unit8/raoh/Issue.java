@@ -220,11 +220,16 @@ public record Issue(Path path, String code, String messageKey, String message,
     }
 
     /**
-     * This issue as one line of a log, {@code path: message}, with the path and the message
-     * written so that no input can make the line read as two. Every text of Raoh's that lists
-     * issues for a person writes each with this, one to a line.
+     * Returns this issue as one line of a log, {@code path: message}, with the root written
+     * {@code (root)}. A member name or a message can come from the input, so a backslash, a
+     * control character or a line separator in either is written as an escape, as
+     * {@link Text#forLog} says, and no input can make the line read as two. Every text of Raoh's
+     * that lists issues for a person writes each with this, one to a line.
+     *
+     * @return the line, such as {@code /name: must not be blank}
      */
-    String logLine() {
+    @Override
+    public String toString() {
         return path.logText("(root)") + ": " + Text.forLog(message);
     }
 }

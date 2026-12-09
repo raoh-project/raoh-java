@@ -36,6 +36,7 @@ java.lang.Boolean#compare(boolean,boolean):int
 java.lang.Boolean#valueOf(boolean):java.lang.Boolean
 java.lang.Byte#byteValue():byte
 java.lang.Character#charCount(int):int
+java.lang.Character#isHighSurrogate(char):boolean
 java.lang.Character#isISOControl(char):boolean
 java.lang.Class#equals(java.lang.Object):boolean  -- compares identity; calls nothing on the argument
 java.lang.Class#getName():java.lang.String

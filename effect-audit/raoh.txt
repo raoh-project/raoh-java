@@ -59,9 +59,6 @@ net.unit8.raoh.decode.ObjectDecoders#toLong -> java.math.BigInteger#longValue():
 net.unit8.raoh.CodePointOrder#sorted -> java.util.Collection#stream():java.util.stream.Stream
 net.unit8.raoh.CodePointOrder#sorted -> java.util.stream.Stream#sorted(java.util.Comparator):java.util.stream.Stream
 net.unit8.raoh.CodePointOrder#sorted -> java.util.stream.Stream#toList():java.util.List
-net.unit8.raoh.Err#toString -> java.util.List#stream():java.util.stream.Stream
-net.unit8.raoh.Err#toString -> java.util.stream.Stream#collect(java.util.stream.Collector):java.lang.Object
-net.unit8.raoh.Err#toString -> java.util.stream.Stream#map(java.util.function.Function):java.util.stream.Stream
 net.unit8.raoh.Issue#rebase -> java.util.LinkedHashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
 net.unit8.raoh.Issue#rebase -> java.util.Map#forEach(java.util.function.BiConsumer):void
 net.unit8.raoh.IssueList#replacedBy -> java.util.List#get(int):java.lang.Object
@@ -92,6 +89,9 @@ net.unit8.raoh.Issues#toJsonList -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.Issues#toJsonList -> java.util.LinkedHashMap#<init>(java.util.Map)
 net.unit8.raoh.Issues#toJsonList -> java.util.List#iterator():java.util.Iterator
 net.unit8.raoh.Issues#toJsonList -> java.util.List#size():int
+net.unit8.raoh.Issues#toString -> java.util.Iterator#hasNext():boolean
+net.unit8.raoh.Issues#toString -> java.util.Iterator#next():java.lang.Object
+net.unit8.raoh.Issues#toString -> java.util.List#iterator():java.util.Iterator
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#hasNext():boolean
 net.unit8.raoh.IssueTree#project -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.IssueTree#project -> java.util.LinkedHashMap#<init>(java.util.Map)
@@ -143,9 +143,6 @@ net.unit8.raoh.Path#toJsonPointer -> java.util.Iterator#hasNext():boolean
 net.unit8.raoh.Path#toJsonPointer -> java.util.Iterator#next():java.lang.Object
 net.unit8.raoh.Path#toJsonPointer -> java.util.List#iterator():java.util.Iterator
 net.unit8.raoh.Placeholders#namesIn -> java.util.LinkedHashSet#add(java.lang.Object):boolean
-net.unit8.raoh.Result#getOrThrow -> java.util.List#stream():java.util.stream.Stream
-net.unit8.raoh.Result#getOrThrow -> java.util.stream.Stream#map(java.util.function.Function):java.util.stream.Stream
-net.unit8.raoh.Result#getOrThrow -> java.util.stream.Stream#collect(java.util.stream.Collector):java.lang.Object
 net.unit8.raoh.Result#traverse -> java.util.List#add(java.lang.Object):boolean
 net.unit8.raoh.decode.Decoders#discriminate -> java.util.HashMap#containsKey(java.lang.Object):boolean
 net.unit8.raoh.decode.Decoders#discriminate -> java.util.HashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
@@ -600,8 +597,6 @@ net.unit8.raoh.decode.map.MapDecoders#nested -> java.util.Map#of(java.lang.Objec
 net.unit8.raoh.internal.CandidateFailures#project -> java.util.Map#of(java.lang.Object,java.lang.Object,java.lang.Object,java.lang.Object):java.util.Map
 
 [reads text that is a String: the decoded value, a template, or a constant]
-net.unit8.raoh.Err#toString -> java.util.stream.Collectors#joining(java.lang.CharSequence,java.lang.CharSequence,java.lang.CharSequence):java.util.stream.Collector
-net.unit8.raoh.Result#getOrThrow -> java.util.stream.Collectors#joining(java.lang.CharSequence,java.lang.CharSequence,java.lang.CharSequence):java.util.stream.Collector
 net.unit8.raoh.Path#escapeReferenceToken -> java.lang.String#replace(java.lang.CharSequence,java.lang.CharSequence):java.lang.String
 net.unit8.raoh.Placeholders#fill -> java.util.regex.Matcher#appendReplacement(java.lang.StringBuilder,java.lang.String):java.util.regex.Matcher
 net.unit8.raoh.Placeholders#fill -> java.util.regex.Matcher#appendTail(java.lang.StringBuilder):java.lang.StringBuilder
@@ -650,10 +645,8 @@ net.unit8.raoh.internal.MetaValues#owned -> java.util.TreeMap#put(java.lang.Obje
 [a record's generated equals, hashCode and toString use its components' own]
 net.unit8.raoh.Issue#equals -> java.util.Map#equals(java.lang.Object):boolean
 net.unit8.raoh.Issue#hashCode -> java.util.Map#hashCode():int
-net.unit8.raoh.Issue#toString -> java.util.Map#toString():java.lang.String
 net.unit8.raoh.Issues#equals -> java.util.List#equals(java.lang.Object):boolean
 net.unit8.raoh.Issues#hashCode -> java.util.List#hashCode():int
-net.unit8.raoh.Issues#toString -> java.util.List#toString():java.lang.String
 net.unit8.raoh.Ok#equals -> java.lang.Object#equals(java.lang.Object):boolean
 net.unit8.raoh.Ok#hashCode -> java.lang.Object#hashCode():int
 net.unit8.raoh.Presence$Present#equals -> java.lang.Object#equals(java.lang.Object):boolean

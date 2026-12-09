@@ -37,12 +37,14 @@ class ResultToStringTest {
     }
 
     @Test
-    void errAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplit() {
-        Result<?> result = Result.err(new Issues(List.of(
+    void issuesErrAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplit() {
+        var issues = new Issues(List.of(
                 Issue.of(Path.of("a\nb\\c\u007f "), "x", "m\n/b: forged", Map.of()),
-                Issue.of(Path.ROOT, "y", "n", Map.of()))));
+                Issue.of(Path.ROOT, "y", "n", Map.of())));
+        Result<?> result = Result.err(issues);
         String lines = "/a\\nb\\\\c\\u{7f}\\u{2028}: m\\n/b: forged\n(root): n";
 
+        assertEquals(lines, issues.toString());
         assertEquals("Err[" + lines + "]", result.toString());
         assertEquals("Decode failed:\n" + lines,
                 assertThrows(IllegalStateException.class, result::getOrThrow).getMessage());

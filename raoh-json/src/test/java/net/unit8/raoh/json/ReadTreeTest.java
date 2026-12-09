@@ -287,6 +287,19 @@ class ReadTreeTest {
     }
 
     @Test
+    void theMessageQuotesADuplicateNameOnOneLineAndCutsNoPairInHalf() {
+        // 39 characters, then a pair the 40-character cut would split.
+        String name = "a\nb" + "c".repeat(36) + "😀z";
+        String member = "\"" + name.replace("\n", "\\n") + "\"";
+
+        var e = assertThrows(StreamReadException.class,
+                () -> readTree("{" + member + ":1," + member + ":2}"));
+
+        assertTrue(e.getMessage().startsWith("Duplicate member name \"a\\nb" + "c".repeat(36) + "...\""),
+                e.getMessage());
+    }
+
+    @Test
     void aCallersParserThatDetectsDuplicatesRefusesThemItself() {
         // The parser throws before the name reaches the reader, so the message is Jackson's.
         JsonFactory strict = JsonFactory.builder().enable(StreamReadFeature.STRICT_DUPLICATE_DETECTION).build();

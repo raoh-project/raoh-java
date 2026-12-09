@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * The result of a decoding operation — either {@link Ok} (success) or {@link Err} (failure with issues).
@@ -50,7 +49,8 @@ public sealed interface Result<T extends @Nullable Object> permits Ok, Err {
      * exception type. Use this method only when a failure is truly unexpected.
      *
      * <p>The exception's message is {@code Decode failed:} followed by a line for each issue,
-     * written as {@link Err#toString()} writes it, so no input can make one issue read as two.
+     * written as {@link Issues#toString()} writes them, so no input can make one issue read as
+     * two.
      *
      * @return the decoded value
      * @throws IllegalStateException if this result is {@link Err}
@@ -58,10 +58,9 @@ public sealed interface Result<T extends @Nullable Object> permits Ok, Err {
     default T getOrThrow() {
         return switch (this) {
             case Ok<T> ok -> ok.value();
-            case Err<T> err -> throw new IllegalStateException(
-                    err.issues().asList().stream()
-                            .map(issue -> "\n" + issue.logLine())
-                            .collect(Collectors.joining("", "Decode failed:", "")));
+            case Err<T> err -> throw new IllegalStateException(err.issues().isEmpty()
+                    ? "Decode failed:"
+                    : "Decode failed:\n" + err.issues().toString());
         };
     }
 

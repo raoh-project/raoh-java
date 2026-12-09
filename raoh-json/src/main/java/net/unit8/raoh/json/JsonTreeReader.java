@@ -249,8 +249,17 @@ final class JsonTreeReader {
                 + " is not decimal text, or its exponent is beyond what a BigDecimal holds");
     }
 
+    /**
+     * Text from the input as an exception message quotes it: at most {@link #QUOTED} characters,
+     * never ending in half a surrogate pair, and written as {@link Text#forLog} writes it, so that
+     * no input can make the message read as two lines.
+     */
     private static String quoted(String text) {
-        return text.length() <= QUOTED ? text : text.substring(0, QUOTED) + "...";
+        if (text.length() <= QUOTED) {
+            return Text.forLog(text);
+        }
+        int end = Character.isHighSurrogate(text.charAt(QUOTED - 1)) ? QUOTED - 1 : QUOTED;
+        return Text.forLog(text.substring(0, end)) + "...";
     }
 
     /** A container being filled, and the name of the member whose value comes next. */

@@ -63,7 +63,7 @@ public final class EvaluationLimitExceededException extends RuntimeException {
 
     /**
      * Says the limit and where the run stopped, as {@link #limit()} and {@link #path()} do. The
-     * path is written as {@link Err#toString()} writes one: a backslash, a control character or a
+     * path is written as {@link Issue#toString()} writes one: a backslash, a control character or a
      * line separator in a member name as an escape.
      *
      * @return the message
