@@ -18,7 +18,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
-import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -154,19 +153,14 @@ class IssueTreeTest {
 
     @Test
     void rebasingDoesNotRebuildTheTreeBelow() {
-        // A failure 10,000 levels deep passed up 1,000 times, each rebasing it, as nested flatMaps
-        // do. Rebuilding the tree below each time would copy ten million issues; recording the
-        // prefix copies none of them. The limit is far above the second and far below the first.
-        int levels = 1_000;
-        Issues tree = deep(10_000);
-        Issues rebased = assertTimeoutPreemptively(java.time.Duration.ofSeconds(10), () -> {
-            Issues current = tree;
-            for (int i = 0; i < levels; i++) {
-                current = current.rebase(Path.of("l"));
-            }
-            return current;
-        });
-        assertEquals("/" + "l/".repeat(levels - 1) + "l", bottom(rebased).path().toJsonPointer());
+        // A failure is rebased once per level it is passed up, as nested flatMaps do, so a rebase
+        // that rebuilt the tree below would make passing a deep failure up quadratic.
+        Growth.assertConstant(depth -> {
+            Issues tree = deep(depth);
+            return () -> tree.rebase(Path.of("l"));
+        }, 1_000);
+        // What is recorded reaches the bottom when it is read.
+        assertEquals("/l/l", bottom(deep(3).rebase(Path.of("l")).rebase(Path.of("l"))).path().toJsonPointer());
     }
 
     @Test
