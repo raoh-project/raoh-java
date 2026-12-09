@@ -133,8 +133,9 @@ public final class Text {
     }
 
     private static boolean isSeparatorOrBidiControl(char c) {
-        return c == ' ' || c == ' ' || c == '؜' || c == '‎' || c == '‏'
-                || c >= '‪' && c <= '‮' || c >= '⁦' && c <= '⁩';
+        // Numbers, not character literals: javac reads a Unicode escape as the character itself.
+        return c == 0x2028 || c == 0x2029 || c == 0x061C || c == 0x200E || c == 0x200F
+                || c >= 0x202A && c <= 0x202E || c >= 0x2066 && c <= 0x2069;
     }
 
     /**
