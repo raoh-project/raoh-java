@@ -1,5 +1,6 @@
 package net.unit8.raoh.decode.combinator;
 
+import net.unit8.raoh.EvaluationLimitExceededException;
 import net.unit8.raoh.Path;
 import net.unit8.raoh.Result;
 import net.unit8.raoh.decode.Decoder;
@@ -30,16 +31,21 @@ public sealed interface CombinePart<I, T> permits NamedCombinePart, FlatCombineP
      * Decodes this component from {@code input}.
      *
      * @param input the input to decode
-     * @param path  the enclosing path; a named part appends its own name to it
+     * @param path  the enclosing path, and the run the decode is part of; a named part appends its
+     *              own name to it
      * @return the decoding result
+     * @throws EvaluationLimitExceededException if the run would go deeper than 128 {@code lazy}
+     *                                          decoders, which stops it
      */
     Result<T> decode(I input, Path path);
 
     /**
-     * Decodes this component at the root path.
+     * Decodes this component at the root path, as a run of its own.
      *
      * @param input the input to decode
      * @return the decoding result
+     * @throws EvaluationLimitExceededException if the run would go deeper than 128 {@code lazy}
+     *                                          decoders, which stops it
      */
     default Result<T> decode(I input) {
         return decode(input, Path.ROOT);

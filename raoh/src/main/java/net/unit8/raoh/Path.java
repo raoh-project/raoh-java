@@ -87,27 +87,36 @@ public final class Path {
      * @return a new combined path
      */
     public Path append(Path other) {
-        // A rebased issue appends its path once per level it is passed up, so the segments are
-        // read off the other path into an array of their exact number, with no list made.
+        var result = this;
+        // A rebased issue appends its path once per level it is passed up, so no list is made.
+        for (var seg : other.segmentArray()) {
+            // The other path's segments were checked when it was made.
+            result = new Path(result, seg, lazyDepth);
+        }
+        return result;
+    }
+
+    /**
+     * The segments in order, in an array of their exact number, read off the chain with no list
+     * made.
+     *
+     * @return a new array of the segments
+     */
+    String[] segmentArray() {
         int count = 0;
-        for (var cur = other; cur.parent != null; cur = cur.parent) {
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
             count++;
         }
         var heads = new String[count];
         int i = count;
-        for (var cur = other; cur.parent != null; cur = cur.parent) {
+        for (var cur = this; cur.parent != null; cur = cur.parent) {
             // Only the root has no head, and the walk stops before it.
             String head = cur.head;
             if (head != null) {
                 heads[--i] = head;
             }
         }
-        var result = this;
-        for (var seg : heads) {
-            // The other path's segments were checked when it was made.
-            result = new Path(result, seg, lazyDepth);
-        }
-        return result;
+        return heads;
     }
 
     /**

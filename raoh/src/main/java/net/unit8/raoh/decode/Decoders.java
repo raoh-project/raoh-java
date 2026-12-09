@@ -543,7 +543,8 @@ public final class Decoders {
      * {@link EvaluationLimitExceededException}, which is not an issue, so no decoder recovers from
      * it or tries another candidate. A decoder that calls another as part of the same run passes
      * it the {@link Path} it was given, or one made from it; a decode started from a fresh path is
-     * a run of its own, and recursion across such runs is not counted.
+     * a new run with its own limit, and recursion across such runs is not counted. The limit bounds
+     * recursion through {@code lazy}; it does not promise that every decoder fits on the stack.
      *
      * @param <I>      the input type
      * @param <T>      the output type

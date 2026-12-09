@@ -22,8 +22,11 @@ detailed from the current development cycle onward.
   A stopped run is not an issue: `recover` does not replace it, `oneOf` does not try the next
   candidate, and `combine` does not decode the next part. The count travels with the `Path` a
   decoder is given, which ignores it in `equals`, `hashCode` and its JSON Pointer; an `Issue`
-  keeps its path without it. A decoder you write passes the path it was given to the decoders it
-  calls; one that calls `decode(input)` or starts from `Path.ROOT` starts a run of its own.
+  keeps its path without it, and so does the exception, a serialized copy included. A decoder you
+  write passes the path it was given to the decoders it calls; one that calls `decode(input)` or
+  starts from `Path.ROOT` begins a new run with its own limit, and recursion across such runs is
+  not counted. The limit bounds recursion through `lazy`: it does not promise that every decoder
+  fits on the stack. `Decoder.decode` says it can throw the exception.
   `Path.isRoot()` is new. `Path.ROOT` is no longer the only path with no segments, so tell the
   root by `isRoot()` rather than by identity.
 

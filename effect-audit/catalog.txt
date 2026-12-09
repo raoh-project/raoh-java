@@ -27,6 +27,8 @@
 # virtually. A note after "  -- " is for the reader.
 
 [CLOSED]
+java.io.InvalidObjectException#<init>(java.lang.String)
+java.io.InvalidObjectException#<init>(java.lang.String,java.lang.Throwable)  -- stores the message and cause; calls nothing on them
 java.lang.Boolean#FALSE:java.lang.Boolean
 java.lang.Boolean#TRUE:java.lang.Boolean
 java.lang.Boolean#booleanValue():boolean
@@ -265,6 +267,7 @@ tools.jackson.databind.node.StringNode#valueOf(java.lang.String):tools.jackson.d
 java.lang.String#toLowerCase(java.util.Locale):java.lang.String
 
 [DELEGATED]
+java.io.ObjectInputStream#defaultReadObject():void  -- makes the objects the stream names for the class's fields, running their own readObject
 java.lang.Class#getEnumConstants():java.lang.Object[]  -- initializes the enum class it is called on
 java.lang.ClassValue#get(java.lang.Class):java.lang.Object  -- calls the receiver's computeValue()
 java.lang.Comparable#compareTo(java.lang.Object):int

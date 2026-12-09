@@ -964,7 +964,8 @@ commentDec.decode(Map.of(
 ```
 
 A run goes at most 128 `lazy` decoders deep. Replies nested deeper than that stop the run with
-`EvaluationLimitExceededException` instead of overflowing the stack. The exception is not an
+`EvaluationLimitExceededException`. The limit bounds recursion through `lazy` alone: it does not
+promise that every decoder fits on the stack. The exception is not an
 issue: `recover` does not turn it into a fallback, and `oneOf` does not try another candidate.
 
 ---

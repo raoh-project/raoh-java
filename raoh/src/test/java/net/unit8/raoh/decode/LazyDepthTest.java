@@ -73,6 +73,13 @@ class LazyDepthTest {
                 () -> decoder.decode(chain(LIMIT + 1)));
         assertEquals(LIMIT, stop.limit());
         assertEquals(lazyAt(LIMIT + 1), stop.path());
+        // Path equality ignores the run, so whether the reported path is part of none is asked
+        // by entering lazy decoders from it: as many as a fresh run enters.
+        Path where = stop.path();
+        for (int i = 0; i < LIMIT; i++) {
+            where = where.enterLazy();
+        }
+        assertThrows(EvaluationLimitExceededException.class, where::enterLazy);
         // This lazy supplies a decoder each time it is entered: once for each level it entered.
         assertEquals(LIMIT, supplied.get());
     }

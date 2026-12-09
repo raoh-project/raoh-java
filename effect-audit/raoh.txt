@@ -798,3 +798,6 @@ net.unit8.raoh.internal.CandidateFailures#<init> -> java.util.List#copyOf(java.u
 net.unit8.raoh.internal.CandidateFailures#children -> java.util.List#copyOf(java.util.Collection):java.util.List
 net.unit8.raoh.internal.CandidateFailures#project -> java.util.List#copyOf(java.util.Collection):java.util.List
 net.unit8.raoh.internal.IssueProvenance#unknownMembers -> java.util.List#copyOf(java.util.Collection):java.util.List
+
+[reads back a serialized exception's own fields, which someone chose to deserialize; no decoder runs it]
+net.unit8.raoh.EvaluationLimitExceededException#readObject -> java.io.ObjectInputStream#defaultReadObject():void
