@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.Field;
 import java.util.Arrays;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -41,6 +42,24 @@ class EvaluationLimitExceededExceptionTest {
         byte[] missing = replaced(bytes, new byte[] {0x70});
         assertEquals("a stopped run's location has a missing segment",
                 assertThrows(InvalidObjectException.class, () -> read(missing)).getMessage());
+        // The limit, an int of the class's data, as zero.
+        byte[] noLimit = replaced(bytes, new byte[] {0, 0, 0, (byte) 128}, new byte[] {0, 0, 0, 0});
+        assertEquals("a stopped run's limit is not positive",
+                assertThrows(InvalidObjectException.class, () -> read(noLimit)).getMessage());
+    }
+
+    @Test
+    void aStreamThatHandsTheLocationToAnotherObjectCannotChangeIt() throws Exception {
+        var stop = new EvaluationLimitExceededException(128, Path.of("x", "abc"));
+        Field segments = EvaluationLimitExceededException.class.getDeclaredField("segments");
+        segments.setAccessible(true);
+        // The stream writes the exception's array once and hands the list the same array.
+        var written = new Object[] {stop, segments.get(stop)};
+
+        var copy = (Object[]) read(written(written));
+        ((String[]) copy[1])[1] = "changed";
+
+        assertEquals(Path.of("x", "abc"), ((EvaluationLimitExceededException) copy[0]).path());
     }
 
     private static byte[] written(Object value) throws IOException {
@@ -59,18 +78,23 @@ class EvaluationLimitExceededExceptionTest {
 
     /** {@code bytes} with its one occurrence of {@link #SEGMENT_ABC} replaced by {@code with}. */
     private static byte[] replaced(byte[] bytes, byte[] with) {
+        return replaced(bytes, SEGMENT_ABC, with);
+    }
+
+    /** {@code bytes} with its one occurrence of {@code what} replaced by {@code with}. */
+    private static byte[] replaced(byte[] bytes, byte[] what, byte[] with) {
         int at = -1;
-        for (int i = 0; i + SEGMENT_ABC.length <= bytes.length; i++) {
-            if (Arrays.equals(bytes, i, i + SEGMENT_ABC.length, SEGMENT_ABC, 0, SEGMENT_ABC.length)) {
-                assertEquals(-1, at, "the segment is written more than once");
+        for (int i = 0; i + what.length <= bytes.length; i++) {
+            if (Arrays.equals(bytes, i, i + what.length, what, 0, what.length)) {
+                assertEquals(-1, at, "the bytes are written more than once");
                 at = i;
             }
         }
-        assertTrue(at >= 0, "the segment is not written");
+        assertTrue(at >= 0, "the bytes are not written");
         var out = new ByteArrayOutputStream();
         out.write(bytes, 0, at);
         out.writeBytes(with);
-        out.write(bytes, at + SEGMENT_ABC.length, bytes.length - at - SEGMENT_ABC.length);
+        out.write(bytes, at + what.length, bytes.length - at - what.length);
         return out.toByteArray();
     }
 }

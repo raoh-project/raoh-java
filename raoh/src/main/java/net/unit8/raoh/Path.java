@@ -140,7 +140,7 @@ public final class Path {
      */
     public Path enterLazy() {
         if (lazyDepth >= LAZY_DEPTH_LIMIT) {
-            throw new EvaluationLimitExceededException(LAZY_DEPTH_LIMIT, located());
+            throw new EvaluationLimitExceededException(LAZY_DEPTH_LIMIT, this);
         }
         return new Path(parent, head, lazyDepth + 1);
     }
