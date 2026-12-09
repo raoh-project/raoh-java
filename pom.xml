@@ -268,6 +268,42 @@
                 <module>conformance</module>
             </modules>
         </profile>
+        <!--
+            The NullAway gate of the @NullMarked modules, which declare their own nullcheck
+            profile. Error Prone 2.38.0 crashes on JDK 26 and later, so the gate runs on JDK 25
+            alone, and this refuses any other JDK before anything is compiled. The build without
+            the profile runs on any JDK that supports release 25. The rule checks the JDK Maven
+            runs on, which is the one the compiler runs on while no toolchain is configured.
+        -->
+        <profile>
+            <id>nullcheck</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-enforcer-plugin</artifactId>
+                        <version>3.6.3</version>
+                        <executions>
+                            <execution>
+                                <id>nullcheck-runs-on-jdk-25</id>
+                                <phase>validate</phase>
+                                <goals>
+                                    <goal>enforce</goal>
+                                </goals>
+                                <configuration>
+                                    <rules>
+                                        <requireJavaVersion>
+                                            <version>[25,26)</version>
+                                            <message>The nullcheck profile runs on JDK 25 alone: Error Prone 2.38.0 crashes on later JDKs. Set JAVA_HOME to a JDK 25.</message>
+                                        </requireJavaVersion>
+                                    </rules>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
         <profile>
             <id>release</id>
             <build>
