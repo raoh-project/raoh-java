@@ -68,10 +68,9 @@
             NullAway null-analysis gate for the @NullMarked contract of this module.
             Run with:  mvn -Pnullcheck compile
 
-            REQUIRES JDK 25 to build (set JAVA_HOME to a JDK 25). Error Prone 2.38.0
-            crashes on JDK 26 (UnsupportedOperationException), so the ambient JDK for
-            this profile must be 25. The normal build and test (without this profile)
-            run on any JDK that supports release 25.
+            Runs on JDK 25 alone: Error Prone 2.38.0 crashes on JDK 26 and later, and the
+            parent's nullcheck profile refuses any other JDK. The normal build and test
+            (without this profile) run on any JDK that supports release 25.
         -->
         <profile>
             <id>nullcheck</id>
