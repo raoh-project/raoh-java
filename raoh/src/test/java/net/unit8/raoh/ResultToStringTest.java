@@ -1,14 +1,14 @@
 package net.unit8.raoh;
 
-import net.unit8.raoh.decode.Decoder;
-import net.unit8.raoh.decode.Decoders;
 import org.junit.jupiter.api.Test;
 
+import java.util.List;
 import java.util.Map;
 
 import static net.unit8.raoh.decode.map.MapDecoders.*;
 import static net.unit8.raoh.decode.ObjectDecoders.*;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 class ResultToStringTest {
 
@@ -27,7 +27,7 @@ class ResultToStringTest {
     @Test
     void errToStringRootPath() {
         Result<String> result = string().decode(null, Path.ROOT);
-        assertEquals("Err[/: is required]", result.toString());
+        assertEquals("Err[(root): is required]", result.toString());
     }
 
     @Test
@@ -37,12 +37,14 @@ class ResultToStringTest {
     }
 
     @Test
-    void errToStringMultipleIssues() {
-        Decoder<Map<String, Object>, ?> dec = Decoders.combine(
-                field("a", string()),
-                field("b", string())
-        ).map((a, b) -> a + b);
-        Result<?> result = dec.decode(Map.of(), Path.ROOT);
-        assertEquals("Err[/a: is required, /b: is required]", result.toString());
+    void errAndGetOrThrowWriteALineForEachIssueThatNoInputCanSplit() {
+        Result<?> result = Result.err(new Issues(List.of(
+                Issue.of(Path.of("a\nb\\c\u007f "), "x", "m\n/b: forged", Map.of()),
+                Issue.of(Path.ROOT, "y", "n", Map.of()))));
+        String lines = "/a\\nb\\\\c\\u{7f}\\u{2028}: m\\n/b: forged\n(root): n";
+
+        assertEquals("Err[" + lines + "]", result.toString());
+        assertEquals("Decode failed:\n" + lines,
+                assertThrows(IllegalStateException.class, result::getOrThrow).getMessage());
     }
 }

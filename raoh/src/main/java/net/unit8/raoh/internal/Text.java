@@ -80,6 +80,39 @@ public final class Text {
     }
 
     /**
+     * Returns {@code s} written for a line of a log, where it can hold text from the input: a
+     * backslash as two, a tab, line feed or carriage return as {@code \t}, {@code \n} or
+     * {@code \r}, and any other control character (general category Cc, DEL and C1 included) or a
+     * line or paragraph separator (U+2028, U+2029) as {@code \}{@code u{…}} with its code point in
+     * hexadecimal. No input can make one line read as two.
+     *
+     * @param s the string
+     * @return the string as a log line writes it
+     */
+    public static String forLog(String s) {
+        var out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '\t' -> out.append("\\t");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                default -> {
+                    // Every character escaped here is one UTF-16 unit, so a surrogate is copied
+                    // as it is.
+                    if (Character.isISOControl(c) || c == ' ' || c == ' ') {
+                        out.append("\\u{").append(Integer.toHexString(c)).append('}');
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+        return out.toString();
+    }
+
+    /**
      * What a key of an input map is, where it is no member name of the input model, and
      * {@code null} where it is one.
      *

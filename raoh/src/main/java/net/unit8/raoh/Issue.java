@@ -218,4 +218,13 @@ public record Issue(Path path, String code, String messageKey, String message,
     Issue rebasedAlone(Path prefix) {
         return new Issue(prefix.append(path), code, messageKey, message, meta, customMessage);
     }
+
+    /**
+     * This issue as one line of a log, {@code path: message}, with the path and the message
+     * written so that no input can make the line read as two. Every text of Raoh's that lists
+     * issues for a person writes each with this, one to a line.
+     */
+    String logLine() {
+        return path.logText("(root)") + ": " + Text.forLog(message);
+    }
 }

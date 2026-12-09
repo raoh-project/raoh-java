@@ -62,15 +62,16 @@ public final class EvaluationLimitExceededException extends RuntimeException {
     }
 
     /**
-     * Says the limit and where the run stopped, as {@link #limit()} and {@link #path()} do.
+     * Says the limit and where the run stopped, as {@link #limit()} and {@link #path()} do. The
+     * path is written as {@link Err#toString()} writes one: a backslash, a control character or a
+     * line separator in a member name as an escape.
      *
      * @return the message
      */
     @Override
     public String getMessage() {
-        Path at = path();
         return "a run would go deeper than " + limit + " lazy decoders at "
-                + (at.isRoot() ? "the root" : at.toJsonPointer());
+                + path().logText("the root");
     }
 
     private static Path at(String[] segments) {

@@ -145,7 +145,7 @@ net.unit8.raoh.Path#toJsonPointer -> java.util.List#iterator():java.util.Iterato
 net.unit8.raoh.Placeholders#namesIn -> java.util.LinkedHashSet#add(java.lang.Object):boolean
 net.unit8.raoh.Result#getOrThrow -> java.util.List#stream():java.util.stream.Stream
 net.unit8.raoh.Result#getOrThrow -> java.util.stream.Stream#map(java.util.function.Function):java.util.stream.Stream
-net.unit8.raoh.Result#getOrThrow -> java.util.stream.Stream#reduce(java.util.function.BinaryOperator):java.util.Optional
+net.unit8.raoh.Result#getOrThrow -> java.util.stream.Stream#collect(java.util.stream.Collector):java.lang.Object
 net.unit8.raoh.Result#traverse -> java.util.List#add(java.lang.Object):boolean
 net.unit8.raoh.decode.Decoders#discriminate -> java.util.HashMap#containsKey(java.lang.Object):boolean
 net.unit8.raoh.decode.Decoders#discriminate -> java.util.HashMap#put(java.lang.Object,java.lang.Object):java.lang.Object
@@ -601,6 +601,7 @@ net.unit8.raoh.internal.CandidateFailures#project -> java.util.Map#of(java.lang.
 
 [reads text that is a String: the decoded value, a template, or a constant]
 net.unit8.raoh.Err#toString -> java.util.stream.Collectors#joining(java.lang.CharSequence,java.lang.CharSequence,java.lang.CharSequence):java.util.stream.Collector
+net.unit8.raoh.Result#getOrThrow -> java.util.stream.Collectors#joining(java.lang.CharSequence,java.lang.CharSequence,java.lang.CharSequence):java.util.stream.Collector
 net.unit8.raoh.Path#escapeReferenceToken -> java.lang.String#replace(java.lang.CharSequence,java.lang.CharSequence):java.lang.String
 net.unit8.raoh.Placeholders#fill -> java.util.regex.Matcher#appendReplacement(java.lang.StringBuilder,java.lang.String):java.util.regex.Matcher
 net.unit8.raoh.Placeholders#fill -> java.util.regex.Matcher#appendTail(java.lang.StringBuilder):java.lang.StringBuilder

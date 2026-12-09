@@ -85,7 +85,7 @@ Each method returns a `Decoder<Object, T>`. If the value is not the expected typ
 
 ```java
 int_().decode("not a number")
-// ==> Err[/: expected integer]
+// ==> Err[(root): expected integer]
 ```
 
 Boundary modules like `JsonDecoders`, `MapDecoders`, and `JooqRecordDecoders` are all built on top of these primitive decoders.
@@ -105,10 +105,10 @@ string().trim().toLowerCase().email().decode("  USER@Example.COM  ")
 // ==> Ok[user@example.com]
 
 string().trim().toLowerCase().email().decode("not-email")
-// ==> Err[/: not a valid email]
+// ==> Err[(root): not a valid email]
 
 string().minLength(3).maxLength(20).decode("ab")
-// ==> Err[/: must be at least 3 characters]
+// ==> Err[(root): must be at least 3 characters]
 
 string().pattern("^\\d{3}-\\d{4}$").decode("123-4567")
 // ==> Ok[123-4567]
@@ -126,7 +126,7 @@ string().uuid().decode("550e8400-e29b-41d4-a716-446655440000")
 String nfd = "か\u3099";   // decomposed が (U+304B U+3099)
 
 string().maxLength(1).decode(nfd)
-// ==> Err[/: must be at most 1 characters]
+// ==> Err[(root): must be at most 1 characters]
 
 string().normalize().maxLength(1).decode(nfd)
 // ==> Ok[が]
@@ -151,7 +151,7 @@ string().url().decode("https://example.com/api")
 // ==> Ok[https://example.com/api]
 
 string().url().decode("ftp://example.com")
-// ==> Err[/: not a valid URL]
+// ==> Err[(root): not a valid URL]
 ```
 
 `uri()` accepts RFC 3986 URI syntax of any scheme, subject to the restrictions of the `java.net.URI` it returns, which are listed in the Javadoc of `uri()`. The Raoh Specification's `uri` accepts every RFC 3986 URI, so raoh-java differs from it here on purpose, to return the type Java code holds URIs in. The scheme itself is required, so a relative reference such as `foo/bar` is rejected. `url()` accepts what `uri()` accepts, with the `http` or `https` scheme (in any case) and a non-empty host. The host is the RFC 3986 host rather than a DNS name, so `http://my_host/` is accepted, and `URI#getHost()` returns `null` for it. The length is not limited; put `maxLength()` first, as in `string().maxLength(2048).url()`, to bound it. Both are terminal methods — they produce `URI`, not `String`.
@@ -164,10 +164,10 @@ int_().range(0, 150).decode(25)
 // ==> Ok[25]
 
 int_().range(0, 150).decode(300)
-// ==> Err[/: must be between 0 and 150]
+// ==> Err[(root): must be between 0 and 150]
 
 int_().positive().decode(-1)
-// ==> Err[/: must be positive]
+// ==> Err[(root): must be positive]
 
 decimal().scale(4).decode(new BigDecimal("0.1234"))
 // ==> Ok[0.1234]
@@ -187,7 +187,7 @@ date().after(LocalDate.of(2020, 1, 1)).decode(LocalDate.of(2025, 6, 15))
 // ==> Ok[2025-06-15]
 
 date().before(LocalDate.of(2030, 1, 1)).decode(LocalDate.of(2035, 1, 1))
-// ==> Err[/: must be before 2030-01-01]
+// ==> Err[(root): must be before 2030-01-01]
 
 date().between(LocalDate.of(2020, 1, 1), LocalDate.of(2030, 12, 31)).decode(LocalDate.of(2025, 6, 15))
 // ==> Ok[2025-06-15]
@@ -214,7 +214,7 @@ string().toInt().range(0, 150).decode("25")
 // ==> Ok[25]
 
 string().toInt().decode("abc")
-// ==> Err[/: expected integer]
+// ==> Err[(root): expected integer]
 
 string().toLong().decode("9999999999")
 // ==> Ok[9999999999]
@@ -223,7 +223,7 @@ string().toDecimal().scale(2).decode("19.99")
 // ==> Ok[19.99]
 
 string().toDecimal().decode("abc")
-// ==> Err[/: expected decimal]
+// ==> Err[(root): expected decimal]
 ```
 
 `toBool()` recognises common form-data representations, ASCII case-insensitively.
@@ -239,14 +239,14 @@ string().toBool().decode("no")
 // ==> Ok[false]
 
 string().toBool().decode("maybe")
-// ==> Err[/: expected boolean]
+// ==> Err[(root): expected boolean]
 
 // Use isTrue() to enforce agreement (e.g., terms of service)
 string().toBool().isTrue().decode("true")
 // ==> Ok[true]
 
 string().toBool().isTrue().decode("false")
-// ==> Err[/: must be true]
+// ==> Err[(root): must be true]
 ```
 
 Recognised values: `true`/`1`/`yes`/`on` → `true`, `false`/`0`/`no`/`off` → `false`.
@@ -316,7 +316,9 @@ With invalid input, errors from all three fields are returned at once — proces
 
 ```java
 userDec.decode(Map.of("id", "not-uuid", "email", "invalid", "age", 300))
-// ==> Err[/id: not a valid UUID, /email: not a valid email, /age: must be between 0 and 150]
+// ==> Err[/id: not a valid UUID
+// /email: not a valid email
+// /age: must be between 0 and 150]
 ```
 
 ---
@@ -350,7 +352,9 @@ customerDec.decode(Map.of(
         "name", "",
         "address", Map.of("city", "", "zip", "bad")
 ))
-// ==> Err[/name: must not be blank, /address/city: must not be blank, /address/zip: invalid format]
+// ==> Err[/name: must not be blank
+// /address/city: must not be blank
+// /address/zip: invalid format]
 ```
 
 ---
@@ -518,7 +522,8 @@ orderItemsDec.decode(Map.of("items", List.of(
         Map.of("productId", "A001", "quantity", 3),
         Map.of("productId", "", "quantity", -1)
 )))
-// ==> Err[/items/1/productId: must not be blank, /items/1/quantity: must be positive]
+// ==> Err[/items/1/productId: must not be blank
+// /items/1/quantity: must be positive]
 ```
 
 List constraints beyond `nonempty()`:
@@ -707,7 +712,7 @@ contactDec.decode(Map.of("kind", "phone", "value", "09012345678"))
 // ==> Ok[PhoneContact[number=09012345678]]
 
 contactDec.decode(Map.of("kind", "fax", "value", "123"))
-// ==> Err[/: no variant matched]
+// ==> Err[(root): no variant matched]
 ```
 
 When no candidate matches, a `no variant matched` error is returned.
@@ -771,7 +776,7 @@ dateRangeDec.decode(Map.of("start", "2025-01-01", "end", "2025-12-31"))
 // ==> Ok[DateRange[start=2025-01-01, end=2025-12-31]]
 
 dateRangeDec.decode(Map.of("start", "2025-12-31", "end", "2025-01-01"))
-// ==> Err[/: start must be before end]
+// ==> Err[(root): start must be before end]
 ```
 
 The path of a `Result.fail` returned inside `flatMap` is automatically rebased to the caller's path. If used as `field("period", dateRangeDec)`, the error path becomes `/period`.
@@ -866,7 +871,8 @@ var rows = List.<Map<String, Object>>of(
 );
 
 Result.traverse(rows, orderDec::decode, Path.of("orders"))
-// ==> Err[/orders/1/order_id: must not be blank, /orders/1/total: must be non-negative]
+// ==> Err[/orders/1/order_id: must not be blank
+// /orders/1/total: must be non-negative]
 ```
 
 Index-tagged paths (like `/orders/1/order_id`) tell you exactly which row failed.
@@ -1076,7 +1082,9 @@ userRegDec.decode(Map.of(
                 Map.of("kind", "email", "value", "not-email")
         )
 ))
-// ==> Err[/email: not a valid email, /password: must be at least 8 characters, /contacts/0: no variant matched]
+// ==> Err[/email: not a valid email
+// /password: must be at least 8 characters
+// /contacts/0: no variant matched]
 ```
 
 For Spring MVC controllers receiving JSON input, swap in `JsonDecoders` (reference). Take the body as text and read it with `readTree`: binding it to `JsonNode` lets Spring's `ObjectMapper` turn every number with a fraction into a `double` first. `readTree` throws a Jackson `StreamReadException` for a body that is not JSON; `examples/spring` maps it to 400.
@@ -1299,7 +1307,7 @@ moneyDec.decode(Map.of("amount", new BigDecimal("1000"), "currency", "jpy"))
 // ==> Ok[Money[amount=1000, currency=JPY]]
 
 moneyDec.decode(Map.of("amount", new BigDecimal("10.5"), "currency", "jpy"))
-// ==> Err[/: JPY does not allow more than 0 decimal places]
+// ==> Err[(root): JPY does not allow more than 0 decimal places]
 
 moneyDec.decode(Map.of("amount", new BigDecimal("9.99"), "currency", "usd"))
 // ==> Ok[Money[amount=9.99, currency=USD]]

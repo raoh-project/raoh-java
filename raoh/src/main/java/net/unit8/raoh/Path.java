@@ -199,6 +199,21 @@ public final class Path {
         return segment.replace("~", "~0").replace("/", "~1");
     }
 
+    /**
+     * This path written for a line of a log: {@code root} at the root, and elsewhere its JSON
+     * Pointer with the escapes of {@link Text#forLog}, so that no member name can make one line
+     * read as two. Every text of Raoh's that names a path for a person writes it with this.
+     */
+    String logText(String root) {
+        return parent == null ? root : Text.forLog(toJsonPointer());
+    }
+
+    /**
+     * Returns the JSON Pointer of this path, as {@link #toJsonPointer()} does. Member names are
+     * written as they are, so the text of a path is no line of a log by itself.
+     *
+     * @return the JSON Pointer
+     */
     @Override
     public String toString() {
         return toJsonPointer();
