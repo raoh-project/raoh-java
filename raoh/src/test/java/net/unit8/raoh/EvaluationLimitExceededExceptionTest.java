@@ -31,6 +31,18 @@ class EvaluationLimitExceededExceptionTest {
     }
 
     @Test
+    void itsMessageWritesThePathAsAnIssuesLineDoes() {
+        assertEquals("a run would go deeper than 128 lazy decoders at the root",
+                new EvaluationLimitExceededException(128, Path.ROOT).getMessage());
+        // DEL and LINE SEPARATOR, written by code point so that the source holds no such character.
+        String name = "a: \n\\" + Character.toString(0x7F) + Character.toString(0x2028);
+        var stop = new EvaluationLimitExceededException(128, Path.of(name, "d/e"));
+        assertEquals("a run would go deeper than 128 lazy decoders at /a\\u{3a} \\n\\\\\\u{7f}\\u{2028}/d~1e",
+                stop.getMessage());
+        assertEquals(Path.of(name, "d/e"), stop.path());
+    }
+
+    @Test
     void aStreamWhoseLocationIsNoPathIsRefused() throws Exception {
         byte[] bytes = written(new EvaluationLimitExceededException(128, Path.of("x", "abc")));
 

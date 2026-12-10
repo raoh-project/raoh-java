@@ -2,8 +2,6 @@ package net.unit8.raoh;
 
 import org.jspecify.annotations.Nullable;
 
-import java.util.stream.Collectors;
-
 /**
  * A failed decoding result containing validation issues.
  *
@@ -23,21 +21,14 @@ public record Err<T extends @Nullable Object>(Issues issues) implements Result<T
     }
 
     /**
-     * Returns a concise string representation of this failed result.
+     * Returns the issues of this failed result inside {@code Err[...]}, one to a line, as
+     * {@link Issues#toString()} writes them. Example: {@code Err[(root): is required]}, or for two
+     * issues {@code Err[/name: must not be blank}, a line feed, and {@code /age: is required]}.
      *
-     * <p>Each issue is formatted as {@code path: message}, where the root path
-     * is rendered as {@code /}. Multiple issues are comma-separated.
-     * Example: {@code Err[/: is required, /name: must not be blank]}
-     *
-     * @return a string of the form {@code Err[path: message, ...]}
+     * @return a string of the form {@code Err[path: message]}, with a line for each issue
      */
     @Override
     public String toString() {
-        return issues.asList().stream()
-            .map(issue -> {
-                String path = issue.path().toString();
-                return (path.isEmpty() ? "/" : path) + ": " + issue.message();
-            })
-            .collect(Collectors.joining(", ", "Err[", "]"));
+        return "Err[" + issues.toString() + "]";
     }
 }

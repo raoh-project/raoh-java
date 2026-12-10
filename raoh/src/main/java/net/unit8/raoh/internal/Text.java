@@ -80,6 +80,92 @@ public final class Text {
     }
 
     /**
+     * Returns {@code s} written for a line of a log, as the Raoh Specification's "Issues in a log"
+     * writes a message: a backslash as two, a tab, line feed or carriage return as {@code \t},
+     * {@code \n} or {@code \r}, and any other control character (U+0000 to U+001F, U+007F to
+     * U+009F), a line or paragraph separator (U+2028, U+2029) or a character that sets the
+     * bidirectional order without being seen (U+061C, U+200E, U+200F, U+202A to U+202E, U+2066 to
+     * U+2069) as {@code \}{@code u{…}} with its code point in lowercase hexadecimal. Text from the
+     * input cannot make one line read as two, and the text is read back from what is written
+     * exactly. This keeps the characters a program reads, not what a viewer shows: right-to-left
+     * letters are still ordered by their own direction.
+     *
+     * @param s the string
+     * @return the string as a log line writes it
+     */
+    public static String forLog(String s) {
+        var out = new StringBuilder();
+        escape(out, s, s.length(), false, false);
+        return out.toString();
+    }
+
+    /**
+     * Returns the JSON Pointer {@code pointer} written for a line of a log, as {@link #forLog}
+     * writes text and with a colon as {@code \}{@code u{3a}} too: the first colon of a line that
+     * starts with a path ends the path.
+     *
+     * @param pointer the JSON Pointer
+     * @return the pointer as a log line writes it
+     */
+    public static String pointerForLog(String pointer) {
+        var out = new StringBuilder();
+        escape(out, pointer, pointer.length(), true, false);
+        return out.toString();
+    }
+
+    /**
+     * Returns {@code s} quoted for a log or an exception's message, as the Raoh Specification's
+     * "Issues in a log" quotes text from the input: between double quotes, written as
+     * {@link #forLog} writes it and with a double quote as {@code \"}, so that the quotation ends
+     * where it is closed. A text longer than {@code max} UTF-16 code units is quoted by its first
+     * ones, never ending in half a surrogate pair, with {@code ...} after the closing quote.
+     *
+     * @param s   the text
+     * @param max the most UTF-16 code units of it to quote, at least 2
+     * @return the quotation
+     */
+    public static String quotedForLog(String s, int max) {
+        boolean cut = s.length() > max;
+        int end = !cut ? s.length() : Character.isHighSurrogate(s.charAt(max - 1)) ? max - 1 : max;
+        var out = new StringBuilder().append('"');
+        escape(out, s, end, false, true);
+        out.append('"');
+        if (cut) {
+            out.append("...");
+        }
+        return out.toString();
+    }
+
+    private static void escape(StringBuilder out, String s, int end, boolean pointer, boolean quotation) {
+        for (int i = 0; i < end; i++) {
+            char c = s.charAt(i);
+            switch (c) {
+                case '\\' -> out.append("\\\\");
+                case '\t' -> out.append("\\t");
+                case '\n' -> out.append("\\n");
+                case '\r' -> out.append("\\r");
+                case '"' -> out.append(quotation ? "\\\"" : "\"");
+                default -> {
+                    // Every character escaped here is one UTF-16 unit, so a surrogate is copied
+                    // as it is.
+                    if (Character.isISOControl(c) || isSeparatorOrBidiControl(c)
+                            || pointer && c == ':') {
+                        out.append("\\u{").append(Integer.toHexString(c)).append('}');
+                    } else {
+                        out.append(c);
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean isSeparatorOrBidiControl(char c) {
+        // Numbers, not character literals: javac reads a Unicode escape as the character itself.
+        return c == 0x2028 || c == 0x2029 || c == 0x061C || c == 0x200E || c == 0x200F
+                || c >= 0x202A && c <= 0x202E || c >= 0x2066 && c <= 0x2069;
+    }
+
+    /**
      * What a key of an input map is, where it is no member name of the input model, and
      * {@code null} where it is one.
      *

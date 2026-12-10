@@ -48,17 +48,19 @@ public sealed interface Result<T extends @Nullable Object> permits Ok, Err {
      * <p>Prefer {@link #orElseThrow(java.util.function.Function)} when you want a domain-specific
      * exception type. Use this method only when a failure is truly unexpected.
      *
+     * <p>The exception's message is {@code Decode failed:} followed by a line for each issue,
+     * written as {@link Issues#toString()} writes them, so no input can make one issue read as
+     * two.
+     *
      * @return the decoded value
      * @throws IllegalStateException if this result is {@link Err}
      */
     default T getOrThrow() {
         return switch (this) {
             case Ok<T> ok -> ok.value();
-            case Err<T> err -> throw new IllegalStateException(
-                    "Decode failed: " + err.issues().asList().stream()
-                            .map(Issue::message)
-                            .reduce((a, b) -> a + "; " + b)
-                            .orElse("(no issues)"));
+            case Err<T> err -> throw new IllegalStateException(err.issues().isEmpty()
+                    ? "Decode failed:"
+                    : "Decode failed:\n" + err.issues().toString());
         };
     }
 

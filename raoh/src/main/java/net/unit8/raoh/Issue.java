@@ -218,4 +218,22 @@ public record Issue(Path path, String code, String messageKey, String message,
     Issue rebasedAlone(Path prefix) {
         return new Issue(prefix.append(path), code, messageKey, message, meta, customMessage);
     }
+
+    /**
+     * Returns this issue as one line of a log, {@code path: message}, with the root written
+     * {@code (root)}, as the Raoh Specification's "Issues in a log" writes it. A member name or a
+     * message can come from the input, so a backslash, a control character, a line separator or a
+     * bidirectional control in either, and a colon in the path, is written as an escape, as
+     * {@link Text#forLog} and {@link Text#pointerForLog} say: no input can make the line read as
+     * two or move the colon that ends the path. What this keeps is the text a program reads from
+     * the line, not what a viewer shows of it. Every text of Raoh's that
+     * lists issues for a person writes each with this, one to a line. A program that reads issues
+     * reads them from {@link Issues#toJsonList()} or the issue's parts rather than from this text.
+     *
+     * @return the line, such as {@code /name: must not be blank}
+     */
+    @Override
+    public String toString() {
+        return path.logText("(root)") + ": " + Text.forLog(message);
+    }
 }

@@ -116,6 +116,16 @@ public final class JsonDecoders {
      * parsing takes and are not Raoh decoder constraints; to read under other limits, pass a parser
      * configured with them to {@link #readTree(JsonParser)}.
      *
+     * <p>The message of an exception Raoh throws here, for a repeated name or a number the tree
+     * cannot hold, quotes that text between double quotes, written as {@link Issue#toString()}
+     * writes a message and with a double quote as {@code \"}, and at most 40 UTF-16 code units of
+     * it, with {@code ...} after the quotation when it is cut; the input cannot make the message
+     * read as two lines or end the quotation early. A
+     * message Jackson's parser writes, for text it cannot read, a read constraint, or a repeated
+     * name that a parser given to {@link #readTree(JsonParser)} refuses itself under
+     * {@code STRICT_DUPLICATE_DETECTION}, is passed on as Jackson wrote it, and can hold text from
+     * the input as it is.
+     *
      * @param content the JSON text
      * @return the root node
      * @throws JacksonException if the text is not one JSON value, exceeds a read constraint, or

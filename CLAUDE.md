@@ -156,11 +156,11 @@ Notes:
 
 ### Known gotchas
 
-- **Root-path errors** print as `Err[/: message]` (root path is shown as `/`).
+- **Root-path errors** print as `Err[(root): message]`. Several issues print one to a line, and a control character or backslash in a member name or message is printed as an escape.
 - **`nonBlank()`** fails with message `must not be blank`.
 - **`Presence` toString**: `Present[value=hello]`, `PresentNull[]`, `Absent[]`.
 - **`optionalField` absent** → `Ok[Optional.empty]`, not `Ok[null]`.
-- **`oneOf` failure** → `Err[/: no variant matched]`.
+- **`oneOf` failure** → `Err[(root): no variant matched]`.
 - **`field("x", subDec)`** where `subDec: Decoder<Map<String,Object>,T>` requires `nested(subDec)`. See issue #17.
 - **`list(subDec)`** where `subDec: Decoder<Map<String,Object>,T>` requires `list(nested(subDec))`.
 - **`field(...)` is a `CombinePart`, not a `Decoder`** (#114). Put `withDefault` / `recover` inside it (`field("x", withDefault(dec, v))`), and call `.asDecoder()` where a `Decoder` is required, such as a single-field `variant(...)`.

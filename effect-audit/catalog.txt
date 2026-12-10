@@ -36,6 +36,8 @@ java.lang.Boolean#compare(boolean,boolean):int
 java.lang.Boolean#valueOf(boolean):java.lang.Boolean
 java.lang.Byte#byteValue():byte
 java.lang.Character#charCount(int):int
+java.lang.Character#isHighSurrogate(char):boolean
+java.lang.Character#isISOControl(char):boolean
 java.lang.Class#equals(java.lang.Object):boolean  -- compares identity; calls nothing on the argument
 java.lang.Class#getName():java.lang.String
 java.lang.Class#getSimpleName():java.lang.String
@@ -62,6 +64,7 @@ java.lang.Integer#compare(int,int):int
 java.lang.Integer#intValue():int
 java.lang.Integer#parseInt(java.lang.String):int
 java.lang.Integer#signum(int):int
+java.lang.Integer#toHexString(int):java.lang.String
 java.lang.Integer#valueOf(int):java.lang.Integer
 java.lang.Long#compare(long,long):int
 java.lang.Long#longValue():long

@@ -59,7 +59,7 @@ final class JsonTreeReader {
     /** Integers of at most this many digits fit a {@code long}. */
     private static final int LONG_DIGITS = 18;
 
-    /** How much of a refused number or name an exception message quotes. */
+    /** How many UTF-16 code units of a refused number or name an exception message quotes. */
     private static final int QUOTED = 40;
 
     private JsonTreeReader() {
@@ -135,7 +135,7 @@ final class JsonTreeReader {
                     Open object = open.element();
                     String name = text(parser, parser.currentName(), "A member name");
                     if (((ObjectNode) object.node).has(name)) {
-                        throw new StreamReadException(parser, "Duplicate member name \"" + quoted(name) + "\"");
+                        throw new StreamReadException(parser, "Duplicate member name " + quoted(name));
                     }
                     object.name = name;
                     token = next(parser);
@@ -249,8 +249,9 @@ final class JsonTreeReader {
                 + " is not decimal text, or its exponent is beyond what a BigDecimal holds");
     }
 
+    /** Text from the input as an exception message quotes it, by {@link Text#quotedForLog}. */
     private static String quoted(String text) {
-        return text.length() <= QUOTED ? text : text.substring(0, QUOTED) + "...";
+        return Text.quotedForLog(text, QUOTED);
     }
 
     /** A container being filled, and the name of the member whose value comes next. */

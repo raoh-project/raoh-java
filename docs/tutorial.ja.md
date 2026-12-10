@@ -84,7 +84,7 @@ bytes().decode(new byte[]{1, 2, 3})
 
 ```java
 int_().decode("not a number")
-// ==> Err[/: expected integer]
+// ==> Err[(root): expected integer]
 ```
 
 `JsonDecoders`, `MapDecoders`, `JooqRecordDecoders` などの境界モジュールは、すべてこのプリミティブデコーダーの上に構築されています。
@@ -104,10 +104,10 @@ string().trim().toLowerCase().email().decode("  USER@Example.COM  ")
 // ==> Ok[user@example.com]
 
 string().trim().toLowerCase().email().decode("not-email")
-// ==> Err[/: not a valid email]
+// ==> Err[(root): not a valid email]
 
 string().minLength(3).maxLength(20).decode("ab")
-// ==> Err[/: must be at least 3 characters]
+// ==> Err[(root): must be at least 3 characters]
 
 string().pattern("^\\d{3}-\\d{4}$").decode("123-4567")
 // ==> Ok[123-4567]
@@ -125,7 +125,7 @@ string().uuid().decode("550e8400-e29b-41d4-a716-446655440000")
 String nfd = "か\u3099";   // 「が」の分解形（U+304B U+3099）
 
 string().maxLength(1).decode(nfd)
-// ==> Err[/: must be at most 1 characters]
+// ==> Err[(root): must be at most 1 characters]
 
 string().normalize().maxLength(1).decode(nfd)
 // ==> Ok[が]
@@ -150,7 +150,7 @@ string().url().decode("https://example.com/api")
 // ==> Ok[https://example.com/api]
 
 string().url().decode("ftp://example.com")
-// ==> Err[/: not a valid URL]
+// ==> Err[(root): not a valid URL]
 ```
 
 `uri()` は RFC 3986 の URI 構文を受け入れ、`java.net.URI` を返します。ただし `java.net.URI` で保持できない形は受け付けません。その一覧は `uri()` の Javadoc にあります。Raoh Specification の `uri` は RFC 3986 の URI をすべて受け付けますが、raoh-java は Java のコードが URI を持つ型を返すために、ここを意図して仕様と違えています。スキームの種類は問いませんが、スキームがあることは必須なので、`foo/bar` のような相対参照は拒否します。`url()` は `uri()` が受け付けるもののうち、`http` または `https` スキーム（大文字小文字は区別しません）と空でないホストを持つものを受け付けます。ホストは DNS 名ではなく RFC 3986 の host なので `http://my_host/` も通りますが、このとき `URI#getHost()` は `null` を返します。長さは制限しないので、上限が必要なら `string().maxLength(2048).url()` のように前に `maxLength()` を置いてください。どちらも終端メソッドで、`String` ではなく `URI` を返します。
@@ -163,10 +163,10 @@ int_().range(0, 150).decode(25)
 // ==> Ok[25]
 
 int_().range(0, 150).decode(300)
-// ==> Err[/: must be between 0 and 150]
+// ==> Err[(root): must be between 0 and 150]
 
 int_().positive().decode(-1)
-// ==> Err[/: must be positive]
+// ==> Err[(root): must be positive]
 
 decimal().scale(4).decode(new BigDecimal("0.1234"))
 // ==> Ok[0.1234]
@@ -186,7 +186,7 @@ date().after(LocalDate.of(2020, 1, 1)).decode(LocalDate.of(2025, 6, 15))
 // ==> Ok[2025-06-15]
 
 date().before(LocalDate.of(2030, 1, 1)).decode(LocalDate.of(2035, 1, 1))
-// ==> Err[/: must be before 2030-01-01]
+// ==> Err[(root): must be before 2030-01-01]
 
 date().between(LocalDate.of(2020, 1, 1), LocalDate.of(2030, 12, 31)).decode(LocalDate.of(2025, 6, 15))
 // ==> Ok[2025-06-15]
@@ -213,7 +213,7 @@ string().toInt().range(0, 150).decode("25")
 // ==> Ok[25]
 
 string().toInt().decode("abc")
-// ==> Err[/: expected integer]
+// ==> Err[(root): expected integer]
 
 string().toLong().decode("9999999999")
 // ==> Ok[9999999999]
@@ -222,7 +222,7 @@ string().toDecimal().scale(2).decode("19.99")
 // ==> Ok[19.99]
 
 string().toDecimal().decode("abc")
-// ==> Err[/: expected decimal]
+// ==> Err[(root): expected decimal]
 ```
 
 `toBool()` はフォームデータでよく使われる文字列を、ASCII の大文字小文字を区別せずに認識します。
@@ -238,14 +238,14 @@ string().toBool().decode("no")
 // ==> Ok[false]
 
 string().toBool().decode("maybe")
-// ==> Err[/: expected boolean]
+// ==> Err[(root): expected boolean]
 
 // isTrue() で「利用規約への同意」を強制
 string().toBool().isTrue().decode("true")
 // ==> Ok[true]
 
 string().toBool().isTrue().decode("false")
-// ==> Err[/: must be true]
+// ==> Err[(root): must be true]
 ```
 
 `toBool()` が認識する値: `true`/`1`/`yes`/`on` → `true`、`false`/`0`/`no`/`off` → `false`。
@@ -319,7 +319,9 @@ userDec.decode(Map.of(
 
 ```java
 userDec.decode(Map.of("id", "not-uuid", "email", "invalid", "age", 300))
-// ==> Err[/id: not a valid UUID, /email: not a valid email, /age: must be between 0 and 150]
+// ==> Err[/id: not a valid UUID
+// /email: not a valid email
+// /age: must be between 0 and 150]
 ```
 
 ---
@@ -353,7 +355,9 @@ customerDec.decode(Map.of(
         "name", "",
         "address", Map.of("city", "", "zip", "bad")
 ))
-// ==> Err[/name: must not be blank, /address/city: must not be blank, /address/zip: invalid format]
+// ==> Err[/name: must not be blank
+// /address/city: must not be blank
+// /address/zip: invalid format]
 ```
 
 ---
@@ -520,7 +524,8 @@ orderItemsDec.decode(Map.of("items", List.of(
         Map.of("productId", "A001", "quantity", 3),
         Map.of("productId", "", "quantity", -1)
 )))
-// ==> Err[/items/1/productId: must not be blank, /items/1/quantity: must be positive]
+// ==> Err[/items/1/productId: must not be blank
+// /items/1/quantity: must be positive]
 ```
 
 `nonempty()` 以外のリスト制約:
@@ -709,7 +714,7 @@ contactDec.decode(Map.of("kind", "phone", "value", "09012345678"))
 // ==> Ok[PhoneContact[number=09012345678]]
 
 contactDec.decode(Map.of("kind", "fax", "value", "123"))
-// ==> Err[/: no variant matched]
+// ==> Err[(root): no variant matched]
 ```
 
 すべての候補がマッチしなかった場合、`no variant matched` エラーが返ります。
@@ -773,7 +778,7 @@ dateRangeDec.decode(Map.of("start", "2025-01-01", "end", "2025-12-31"))
 // ==> Ok[DateRange[start=2025-01-01, end=2025-12-31]]
 
 dateRangeDec.decode(Map.of("start", "2025-12-31", "end", "2025-01-01"))
-// ==> Err[/: start must be before end]
+// ==> Err[(root): start must be before end]
 ```
 
 `flatMap` 内で返した `Result.fail` のパスは呼び出し元のパスに自動でリベースされます。`field("period", dateRangeDec)` として使えばエラーパスは `/period` になります。
@@ -868,7 +873,8 @@ var rows = List.<Map<String, Object>>of(
 );
 
 Result.traverse(rows, orderDec::decode, Path.of("orders"))
-// ==> Err[/orders/1/order_id: must not be blank, /orders/1/total: must be non-negative]
+// ==> Err[/orders/1/order_id: must not be blank
+// /orders/1/total: must be non-negative]
 ```
 
 インデックス付きのパス（`/orders/1/order_id` など）でどの行が失敗したかわかります。
@@ -1075,7 +1081,9 @@ userRegDec.decode(Map.of(
                 Map.of("kind", "email", "value", "not-email")
         )
 ))
-// ==> Err[/email: not a valid email, /password: must be at least 8 characters, /contacts/0: no variant matched]
+// ==> Err[/email: not a valid email
+// /password: must be at least 8 characters
+// /contacts/0: no variant matched]
 ```
 
 Spring MVC Controller でJSON入力を受け取る場合は `JsonDecoders` に差し替えます（参考コード）。ボディは文字列で受け取り、`readTree` で読みます。`JsonNode` にバインドすると、Spring の `ObjectMapper` が小数部のある数値を先に `double` へ変換してしまうからです。JSON でないボディに対して `readTree` は Jackson の `StreamReadException` を投げます。`examples/spring` ではそれを 400 にしています。
@@ -1298,7 +1306,7 @@ moneyDec.decode(Map.of("amount", new BigDecimal("1000"), "currency", "jpy"))
 // ==> Ok[Money[amount=1000, currency=JPY]]
 
 moneyDec.decode(Map.of("amount", new BigDecimal("10.5"), "currency", "jpy"))
-// ==> Err[/: JPY does not allow more than 0 decimal places]
+// ==> Err[(root): JPY does not allow more than 0 decimal places]
 
 moneyDec.decode(Map.of("amount", new BigDecimal("9.99"), "currency", "usd"))
 // ==> Ok[Money[amount=9.99, currency=USD]]

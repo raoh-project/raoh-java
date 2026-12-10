@@ -32,6 +32,26 @@ detailed from the current development cycle onward.
 
 ### Changed
 
+- **Every text that lists issues or names where a run stopped is written for a log.** A member
+  name or a message can come from the input, and none of these texts escaped it, so a line feed
+  in one made one issue read as two, and a message holding `, /b: ...` or `; ...` forged another
+  issue. `Issue.toString()` is now the line `path: message`, and `Issues.toString()` those lines
+  one to a line; `Err.toString()` is `Err[` and `]` around them, `getOrThrow()`'s message is
+  `Decode failed:` and them on the lines after, and a stopped run's message writes its path the
+  same way. The record forms they gave before, `Issue[path=..., code=..., ...]` and
+  `Issues[asList=[...]]`, are gone; read the components for those. The text follows the Raoh
+  Specification's "Issues in a log": a path and a message write a backslash as two, a tab, line
+  feed or carriage return as `\t`, `\n` or `\r`, and any other control character, a line or
+  paragraph separator, or a character that overrides the bidirectional order (such as U+202E) as
+  `\u{…}`, and a path writes a colon as `\u{3a}`, so the first colon of a line ends its path. The
+  root is written `(root)` instead of `/`, which is the JSON Pointer of the member named by the
+  empty string. `Path.toString()` and `toJsonPointer()` are unchanged.
+- **The JSON reader's message for a duplicate member name, or a number it cannot read, quotes the
+  text on one line.** It is written between double quotes with the same escapes and a double
+  quote as `\"`, so a name holding one no longer ends the quotation early, and the 40 UTF-16 code
+  units it keeps of a longer text never end in half a surrogate pair, with `...` after the
+  closing quote. A message Jackson's parser writes itself is
+  passed on as Jackson wrote it, as `readTree` says.
 - **An issue holds only what Raoh can write of it.** Its code, message key, message, metadata keys
   and every string in its metadata must be text, a sequence of Unicode scalar values; a Java
   string can hold half a surrogate pair, and such a string is refused with an
