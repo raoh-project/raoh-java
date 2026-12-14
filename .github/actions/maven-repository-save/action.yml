@@ -1,0 +1,44 @@
+name: Save the Maven repository
+description: >-
+  Saves one job's local repository when it would spare a later resolution more requests than
+  the restored one did, whether the job passed or not. Run it with
+  `if: success() || failure()`, and not on a cancelled job, whose downloads may be cut short.
+inputs:
+  cache:
+    description: The name given to maven-repository-restore.
+    required: true
+  path:
+    description: The directory given to maven-repository-restore.
+    default: ~/.m2/repository/cached
+runs:
+  using: composite
+  steps:
+    # A job that failed while downloading keeps what it got, so a job that starts from nothing
+    # gets further each time it is run rather than starting from nothing again. prepare.sh says
+    # what is kept, and manifest.sh what counts as new; test-maven-repository.sh tests both.
+    #
+    # The cache only spares downloads, so a failure here is reported and the job's result stays
+    # what its build made it. The script runs as its own process so that its errors stop it,
+    # which they would not inside a condition of this shell.
+    - id: downloaded
+      shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+        REPOSITORY: ${{ inputs.path }}
+      run: |
+        restored="$RUNNER_TEMP/maven-repository-$CACHE.manifest"
+        if [ ! -f "$restored" ]; then
+          echo "No manifest of the restore; nothing is saved."
+          exit 0
+        fi
+        if decision="$(bash "$GITHUB_ACTION_PATH/prepare.sh" "${REPOSITORY/#\~/$HOME}" "$restored")"; then
+          [ "$decision" = save ] && echo "any=true" >> "$GITHUB_OUTPUT"
+          true
+        else
+          echo "::warning::Could not prepare the Maven repository to be saved; nothing is saved."
+        fi
+    - if: steps.downloaded.outputs.any == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ${{ inputs.path }}
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}_${{ github.run_id }}-${{ github.run_attempt }}
