@@ -4,7 +4,9 @@ description: >-
   maven-repository-save keeps the repository again only when the job downloaded something.
 inputs:
   cache:
-    description: The name of the job's cache; jobs that resolve different things name different caches.
+    description: >-
+      The name of the job's cache. Jobs that resolve different things name different caches, and no
+      name is another followed by a hyphen, since a cache is found by the name and a hyphen.
     required: true
 runs:
   using: composite

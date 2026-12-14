@@ -36,7 +36,7 @@ jobs:
           cache: ${{ github.job }}
       - name: Build and test
         run: mvn -B --no-transfer-progress verify
-      - if: always()
+      - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
           cache: ${{ github.job }}
@@ -142,7 +142,7 @@ jobs:
       # profile that runs NullAway via Error Prone. It requires exactly JDK 25.
       - name: NullAway check
         run: mvn -B --no-transfer-progress -Pnullcheck compile
-      - if: always()
+      - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
           cache: ${{ github.job }}
@@ -183,7 +183,7 @@ jobs:
       # conformance/conformance.json, and when raoh-verify cannot trust its input.
       - name: Run the suite and verify
         run: RAOH_SPECIFICATION_DIR=raoh-specification scripts/conformance.sh
-      - if: always()
+      - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
           cache: ${{ github.job }}
@@ -243,7 +243,7 @@ jobs:
         run: |
           mvn -B --no-transfer-progress -f examples/spring/pom.xml verify
           mvn -B --no-transfer-progress -f examples/schema-versioning/pom.xml verify
-      - if: always()
+      - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
           cache: ${{ github.job }}

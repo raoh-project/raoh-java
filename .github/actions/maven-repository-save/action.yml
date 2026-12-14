@@ -1,7 +1,8 @@
 name: Save the Maven repository
 description: >-
   Saves what Maven downloaded for one job when the job downloaded anything since
-  maven-repository-restore ran, whether the job passed or not. Run it with `if: always()`.
+  maven-repository-restore ran, whether the job passed or not. Run it with
+  `if: success() || failure()`, and not on a cancelled job, whose downloads may be cut short.
 inputs:
   cache:
     description: The name given to maven-repository-restore.
