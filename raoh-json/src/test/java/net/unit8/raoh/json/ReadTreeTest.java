@@ -218,7 +218,7 @@ class ReadTreeTest {
     @Test
     void anExponentBeyondWhatABigDecimalHoldsIsRefused() {
         var e = assertThrows(StreamReadException.class, () -> readTree("1e3000000000"));
-        assertTrue(e.getMessage().contains("1e3000000000"), e.getMessage());
+        assertTrue(e.getMessage().startsWith("The number \"1e3000000000\" is not decimal text"), e.getMessage());
     }
 
     // --- A parser the caller owns ---
@@ -288,15 +288,15 @@ class ReadTreeTest {
 
     @Test
     void theMessageQuotesADuplicateNameOnOneLineAndCutsNoPairInHalf() {
-        // A double quote, a line feed and U+202E, as JSON escapes; 39 UTF-16 code units, then a
-        // pair the 40-unit cut would split.
-        String member = "\"a\\\"\\n\\u202e" + "c".repeat(35) + "\\ud83d\\ude00z\"";
+        // A double quote, a line feed and U+202E, as JSON escapes; 39 UTF-16 code units ending in a
+        // backslash, then a pair the 40-unit cut would split.
+        String member = "\"a\\\"\\n\\u202e" + "c".repeat(34) + "\\\\\\ud83d\\ude00z\"";
 
         var e = assertThrows(StreamReadException.class,
                 () -> readTree("{" + member + ":1," + member + ":2}"));
 
         assertTrue(e.getMessage().startsWith(
-                        "Duplicate member name \"a\\\"\\n\\u{202e}" + "c".repeat(35) + "\"...\n"),
+                        "Duplicate member name \"a\\\"\\n\\u{202e}" + "c".repeat(34) + "\\\\\"...\n"),
                 e.getMessage());
     }
 
