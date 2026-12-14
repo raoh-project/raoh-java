@@ -1,23 +1,48 @@
 name: Restore the Maven repository
 description: >-
-  Restores the newest cache of what Maven downloaded for one job, and marks the time, so that
-  maven-repository-save keeps the repository again only when the job downloaded something.
+  Restores the newest cache of what Maven downloaded for one job, and writes a manifest of it, so
+  that maven-repository-save keeps the repository again only when the job downloaded something.
 inputs:
   cache:
     description: >-
-      The name of the job's cache. Jobs that resolve different things name different caches, and no
-      name is another followed by a hyphen, since a cache is found by the name and a hyphen.
+      The name of the job's cache: letters, digits and hyphens. Jobs that resolve different things
+      name different caches.
     required: true
+  path:
+    description: The local repository directory to cache.
+    default: ~/.m2/repository/cached
 runs:
   using: composite
   steps:
-    # The workflow runs Maven with a split local repository, so ~/.m2/repository/cached holds what
+    # A cache is found by the name and an underscore, which no name holds, so no name finds
+    # another's cache. A name outside the rule is a mistake in the workflow and fails the job.
+    - shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+      run: |
+        if [[ ! "$CACHE" =~ ^[A-Za-z0-9-]+$ ]]; then
+          echo "::error::The cache name '$CACHE' must be letters, digits and hyphens."
+          exit 1
+        fi
+    # The workflow runs Maven with a split local repository, so the cached directory holds what
     # Maven downloaded and nothing a build installed. A key names one run, so the newest cache of
     # the job is restored, whatever the POMs were when it was saved.
     - uses: actions/cache/restore@v4
       with:
-        path: ~/.m2/repository/cached
-        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
-        restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-
+        path: ${{ inputs.path }}
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}_${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}_
+    # The cache only spares downloads, so a failure here is reported and the job goes on; without
+    # a manifest, maven-repository-save saves nothing.
     - shell: bash
-      run: touch "$RUNNER_TEMP/maven-repository-restored"
+      env:
+        CACHE: ${{ inputs.cache }}
+        REPOSITORY: ${{ inputs.path }}
+      run: |
+        manifest="$RUNNER_TEMP/maven-repository-$CACHE.manifest"
+        if bash "$GITHUB_ACTION_PATH/manifest.sh" "${REPOSITORY/#\~/$HOME}" > "$manifest"; then
+          echo "Restored: $(wc -l < "$manifest") files."
+        else
+          rm -f "$manifest"
+          echo "::warning::Could not list the restored Maven repository; the job will not save it."
+        fi

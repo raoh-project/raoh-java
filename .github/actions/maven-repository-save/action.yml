@@ -7,39 +7,38 @@ inputs:
   cache:
     description: The name given to maven-repository-restore.
     required: true
+  path:
+    description: The directory given to maven-repository-restore.
+    default: ~/.m2/repository/cached
 runs:
   using: composite
   steps:
     # A job that failed while downloading keeps what it got, so a job that starts from nothing
-    # gets further each time it is run rather than starting from nothing again. A failed download
-    # leaves a .lastUpdated file; it is dropped, so that no failure is kept.
+    # gets further each time it is run rather than starting from nothing again. prepare.sh says
+    # what is kept and what counts as downloaded.
     #
-    # Only an artifact counts as downloaded: not its checksum, which a job stopped in the middle of
-    # a download can leave without the artifact, and not metadata. Maven fetches metadata again on its
-    # own schedule: under --update-snapshots on every run, so a cache saved for it spares nothing;
-    # under the daily policy, once the cached copy is a day old, so a job asks for that metadata
-    # again on each run until it next downloads an artifact. Those few small requests cost less
-    # than saving the whole repository whenever metadata changed.
+    # The cache only spares downloads, so a failure here is reported and the job's result stays
+    # what its build made it. The script runs as its own process so that its errors stop it,
+    # which they would not inside a condition of this shell.
     - id: downloaded
       shell: bash
+      env:
+        CACHE: ${{ inputs.cache }}
+        REPOSITORY: ${{ inputs.path }}
       run: |
-        repository=~/.m2/repository/cached
-        [ -d "$repository" ] || exit 0
-        find "$repository" -name '*.lastUpdated' -delete
-        downloaded="$RUNNER_TEMP/maven-repository-downloaded"
-        find "$repository" -type f -newer "$RUNNER_TEMP/maven-repository-restored" \
-          ! -name 'maven-metadata*' ! -name 'resolver-status.properties' ! -name '_remote.repositories' \
-          ! -name '*.sha1' ! -name '*.sha256' ! -name '*.sha512' ! -name '*.md5' \
-          -print > "$downloaded"
-        if [ -s "$downloaded" ]; then
-          echo "Downloaded since the restore: $(wc -l < "$downloaded") files, the first of them:"
-          head -n 20 "$downloaded"
-          echo "any=true" >> "$GITHUB_OUTPUT"
+        restored="$RUNNER_TEMP/maven-repository-$CACHE.manifest"
+        if [ ! -f "$restored" ]; then
+          echo "No manifest of the restore; nothing is saved."
+          exit 0
+        fi
+        if decision="$(bash "$GITHUB_ACTION_PATH/prepare.sh" "${REPOSITORY/#\~/$HOME}" "$restored")"; then
+          [ "$decision" = save ] && echo "any=true" >> "$GITHUB_OUTPUT"
+          true
         else
-          echo "Nothing downloaded since the restore."
+          echo "::warning::Could not prepare the Maven repository to be saved; nothing is saved."
         fi
     - if: steps.downloaded.outputs.any == 'true'
       uses: actions/cache/save@v4
       with:
-        path: ~/.m2/repository/cached
-        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ inputs.path }}
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}_${{ github.run_id }}-${{ github.run_attempt }}
