@@ -11,9 +11,12 @@ concurrency:
   cancel-in-progress: true
 
 # Maven keeps what it downloads under ~/.m2/repository/cached and what a build installs under
-# ~/.m2/repository/installed, so a job caches the first and never what it built itself.
+# ~/.m2/repository/installed, so a job caches the first and never what it built itself. It is
+# also told not to fetch the list of prefixes a repository holds before resolving from it: the
+# list only lets it skip asking for what the repository lacks, and Central answers that fetch
+# with HTTP 429 as it does any other.
 env:
-  MAVEN_ARGS: -Daether.enhancedLocalRepository.split=true
+  MAVEN_ARGS: -Daether.enhancedLocalRepository.split=true -Daether.remoteRepositoryFilter.prefixes=false
 
 jobs:
   build:
