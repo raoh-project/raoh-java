@@ -21,7 +21,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own: the jobs resolve different plugins, and a key they shared
+      # would keep only what the first job to finish resolved, so the others would fetch the
+      # rest from Maven Central on every run. Raoh's own artifacts are built here, not kept.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/net/unit8/raoh
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ github.job }}-
       - name: Build and test
         run: mvn -B --no-transfer-progress verify
       # The API diff is a detector, so the build must fail when it did not run — a plugin
@@ -117,7 +127,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own: the jobs resolve different plugins, and a key they shared
+      # would keep only what the first job to finish resolved, so the others would fetch the
+      # rest from Maven Central on every run. Raoh's own artifacts are built here, not kept.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/net/unit8/raoh
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ github.job }}-
       # The @NullMarked modules (raoh, raoh-json, raoh-jooq) declare a `nullcheck`
       # profile that runs NullAway via Error Prone. It requires exactly JDK 25.
       - name: NullAway check
@@ -146,7 +166,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own: the jobs resolve different plugins, and a key they shared
+      # would keep only what the first job to finish resolved, so the others would fetch the
+      # rest from Maven Central on every run. Raoh's own artifacts are built here, not kept.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/net/unit8/raoh
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ github.job }}-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -197,7 +227,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own: the jobs resolve different plugins, and a key they shared
+      # would keep only what the first job to finish resolved, so the others would fetch the
+      # rest from Maven Central on every run. Raoh's own artifacts are built here, not kept.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.m2/repository
+            !~/.m2/repository/net/unit8/raoh
+          key: maven-${{ github.job }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-${{ github.job }}-
       # The examples live outside the reactor and depend on the current -SNAPSHOT,
       # so install the modules they use (raoh + raoh-json, and their parent) to the
       # local repo first, then build each example.
