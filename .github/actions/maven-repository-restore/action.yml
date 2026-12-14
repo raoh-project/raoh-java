@@ -1,0 +1,21 @@
+name: Restore the Maven repository
+description: >-
+  Restores the newest cache of what Maven downloaded for one job, and marks the time, so that
+  maven-repository-save keeps the repository again only when the job downloaded something.
+inputs:
+  cache:
+    description: The name of the job's cache; jobs that resolve different things name different caches.
+    required: true
+runs:
+  using: composite
+  steps:
+    # The workflow runs Maven with a split local repository, so ~/.m2/repository/cached holds what
+    # Maven downloaded and nothing a build installed. A key names one run, so the newest cache of
+    # the job is restored, whatever the POMs were when it was saved.
+    - uses: actions/cache/restore@v4
+      with:
+        path: ~/.m2/repository/cached
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-
+    - shell: bash
+      run: touch "$RUNNER_TEMP/maven-repository-restored"

@@ -1,0 +1,28 @@
+name: Save the Maven repository
+description: >-
+  Saves what Maven downloaded for one job when the job downloaded anything since
+  maven-repository-restore ran, whether the job passed or not. Run it with `if: always()`.
+inputs:
+  cache:
+    description: The name given to maven-repository-restore.
+    required: true
+runs:
+  using: composite
+  steps:
+    # A job that failed while downloading keeps what it got, so a job that starts from nothing
+    # gets further each time it is run rather than starting from nothing again. A failed download
+    # leaves a .lastUpdated file; it is dropped, so that no failure is kept.
+    - id: downloaded
+      shell: bash
+      run: |
+        repository=~/.m2/repository/cached
+        [ -d "$repository" ] || exit 0
+        find "$repository" -name '*.lastUpdated' -delete
+        if [ -n "$(find "$repository" -type f -newer "$RUNNER_TEMP/maven-repository-restored" -print -quit)" ]; then
+          echo "any=true" >> "$GITHUB_OUTPUT"
+        fi
+    - if: steps.downloaded.outputs.any == 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: ~/.m2/repository/cached
+        key: maven-${{ runner.os }}-${{ runner.arch }}-${{ inputs.cache }}-${{ github.run_id }}-${{ github.run_attempt }}
