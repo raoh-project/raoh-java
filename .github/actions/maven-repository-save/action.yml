@@ -15,8 +15,10 @@ runs:
     # leaves a .lastUpdated file; it is dropped, so that no failure is kept.
     #
     # Only an artifact or its checksum counts as downloaded. Maven fetches metadata again on its
-    # own schedule whatever the cache holds (every run under --update-snapshots, once a day
-    # otherwise), so a cache saved for new metadata alone would spare no request.
+    # own schedule: under --update-snapshots on every run, so a cache saved for it spares nothing;
+    # under the daily policy, once the cached copy is a day old, so a job asks for that metadata
+    # again on each run until it next downloads an artifact. Those few small requests cost less
+    # than saving the whole repository whenever metadata changed.
     - id: downloaded
       shell: bash
       run: |
