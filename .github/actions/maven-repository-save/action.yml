@@ -1,7 +1,7 @@
 name: Save the Maven repository
 description: >-
-  Saves what Maven downloaded for one job when the job downloaded anything since
-  maven-repository-restore ran, whether the job passed or not. Run it with
+  Saves one job's local repository when it would spare a later resolution more requests than
+  the restored one did, whether the job passed or not. Run it with
   `if: success() || failure()`, and not on a cancelled job, whose downloads may be cut short.
 inputs:
   cache:
@@ -15,7 +15,7 @@ runs:
   steps:
     # A job that failed while downloading keeps what it got, so a job that starts from nothing
     # gets further each time it is run rather than starting from nothing again. prepare.sh says
-    # what is kept and what counts as downloaded.
+    # what is kept, and manifest.sh what counts as new; test-maven-repository.sh tests both.
     #
     # The cache only spares downloads, so a failure here is reported and the job's result stays
     # what its build made it. The script runs as its own process so that its errors stop it,

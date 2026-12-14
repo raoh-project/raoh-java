@@ -1,7 +1,8 @@
 name: Restore the Maven repository
 description: >-
-  Restores the newest cache of what Maven downloaded for one job, and writes a manifest of it, so
-  that maven-repository-save keeps the repository again only when the job downloaded something.
+  Restores the newest cache of one job's local repository, and writes a manifest of it, so that
+  maven-repository-save keeps the repository again only when the job learned something that
+  spares a later resolution a request.
 inputs:
   cache:
     description: >-
@@ -41,7 +42,7 @@ runs:
       run: |
         manifest="$RUNNER_TEMP/maven-repository-$CACHE.manifest"
         if bash "$GITHUB_ACTION_PATH/manifest.sh" "${REPOSITORY/#\~/$HOME}" > "$manifest"; then
-          echo "Restored: $(wc -l < "$manifest") files."
+          echo "Restored: $(wc -l < "$manifest" | tr -d ' ') entries."
         else
           rm -f "$manifest"
           echo "::warning::Could not list the restored Maven repository; the job will not save it."

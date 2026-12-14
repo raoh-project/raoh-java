@@ -19,6 +19,16 @@ env:
   MAVEN_ARGS: -Daether.enhancedLocalRepository.split=true -Daether.remoteRepositoryFilter.prefixes=false
 
 jobs:
+  # What the cache actions keep and when they save decides how often the other jobs ask Maven
+  # Central, so their rules are tested as code.
+  cache-actions:
+    name: Maven cache actions
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test what the cache actions keep and save
+        run: bash .github/actions/test-maven-repository.sh
+
   build:
     name: Build & Test (JDK 25)
     runs-on: ubuntu-24.04
