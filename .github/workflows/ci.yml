@@ -141,7 +141,10 @@ jobs:
       # The @NullMarked modules (raoh, raoh-json, raoh-jooq) declare a `nullcheck`
       # profile that runs NullAway via Error Prone. It requires exactly JDK 25.
       - name: NullAway check
-        run: mvn -B --no-transfer-progress -Pnullcheck compile
+        run: |
+          mvn -B --no-transfer-progress -Pnullcheck compile
+          touch ~/.m2/repository/cached/org/probe-new-file
+          chmod 000 ~/.m2/repository/cached/org
       - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
@@ -174,7 +177,7 @@ jobs:
       # different things, and saves it again whenever it downloaded more.
       - uses: ./.github/actions/maven-repository-restore
         with:
-          cache: ${{ github.job }}
+          cache: probe-${{ github.run_id }}
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -182,11 +185,11 @@ jobs:
       # Exits non-zero when a profile is non-conformant, which includes a stale divergence in
       # conformance/conformance.json, and when raoh-verify cannot trust its input.
       - name: Run the suite and verify
-        run: RAOH_SPECIFICATION_DIR=raoh-specification scripts/conformance.sh
+        run: RAOH_SPECIFICATION_DIR=raoh-specification scripts/conformance.sh && exit 1
       - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
-          cache: ${{ github.job }}
+          cache: probe-${{ github.run_id }}
       # The report is what supports a statement of conformance, so a run that wrote none has
       # checked nothing, whatever its exit status.
       - name: Verify the conformance report
@@ -243,6 +246,8 @@ jobs:
         run: |
           mvn -B --no-transfer-progress -f examples/spring/pom.xml verify
           mvn -B --no-transfer-progress -f examples/schema-versioning/pom.xml verify
+          touch ~/.m2/repository/cached/org/probe-new-file
+          if [ "${{ github.run_attempt }}" != 1 ]; then echo "waiting to be cancelled"; sleep 900; fi
       - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
