@@ -10,6 +10,14 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+# Maven keeps what it downloads under ~/.m2/repository/cached and what a build installs under
+# ~/.m2/repository/installed, so a job caches the first and never what it built itself. It is
+# also told not to fetch the list of prefixes a repository holds before resolving from it: the
+# list only lets it skip asking for what the repository lacks, and Central answers that fetch
+# with HTTP 429 as it does any other.
+env:
+  MAVEN_ARGS: -Daether.enhancedLocalRepository.split=true -Daether.remoteRepositoryFilter.prefixes=false
+
 jobs:
   build:
     name: Build & Test (JDK 25)
@@ -21,7 +29,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own, of what Maven downloaded. A key is saved once, by the first job
+      # to finish, so a key the jobs shared would keep only what that job resolved. What a job
+      # resolves is set by the POMs and by the commands this workflow and the conformance script
+      # run, so the key hashes those; a key not found starts from the job's last cache.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/cached
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/pom.xml', '.github/workflows/ci.yml', 'scripts/conformance.sh') }}
+          restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
       - name: Build and test
         run: mvn -B --no-transfer-progress verify
       # The API diff is a detector, so the build must fail when it did not run — a plugin
@@ -117,7 +134,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own, of what Maven downloaded. A key is saved once, by the first job
+      # to finish, so a key the jobs shared would keep only what that job resolved. What a job
+      # resolves is set by the POMs and by the commands this workflow and the conformance script
+      # run, so the key hashes those; a key not found starts from the job's last cache.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/cached
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/pom.xml', '.github/workflows/ci.yml', 'scripts/conformance.sh') }}
+          restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
       # The @NullMarked modules (raoh, raoh-json, raoh-jooq) declare a `nullcheck`
       # profile that runs NullAway via Error Prone. It requires exactly JDK 25.
       - name: NullAway check
@@ -146,7 +172,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own, of what Maven downloaded. A key is saved once, by the first job
+      # to finish, so a key the jobs shared would keep only what that job resolved. What a job
+      # resolves is set by the POMs and by the commands this workflow and the conformance script
+      # run, so the key hashes those; a key not found starts from the job's last cache.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/cached
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/pom.xml', '.github/workflows/ci.yml', 'scripts/conformance.sh') }}
+          restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -197,7 +232,16 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # A cache of this job's own, of what Maven downloaded. A key is saved once, by the first job
+      # to finish, so a key the jobs shared would keep only what that job resolved. What a job
+      # resolves is set by the POMs and by the commands this workflow and the conformance script
+      # run, so the key hashes those; a key not found starts from the job's last cache.
+      - name: Cache the Maven repository
+        uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/cached
+          key: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('**/pom.xml', '.github/workflows/ci.yml', 'scripts/conformance.sh') }}
+          restore-keys: maven-${{ runner.os }}-${{ runner.arch }}-${{ github.job }}-
       # The examples live outside the reactor and depend on the current -SNAPSHOT,
       # so install the modules they use (raoh + raoh-json, and their parent) to the
       # local repo first, then build each example.
