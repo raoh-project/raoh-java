@@ -13,14 +13,26 @@ runs:
     # A job that failed while downloading keeps what it got, so a job that starts from nothing
     # gets further each time it is run rather than starting from nothing again. A failed download
     # leaves a .lastUpdated file; it is dropped, so that no failure is kept.
+    #
+    # Only an artifact or its checksum counts as downloaded. Maven fetches metadata again on its
+    # own schedule whatever the cache holds (every run under --update-snapshots, once a day
+    # otherwise), so a cache saved for new metadata alone would spare no request.
     - id: downloaded
       shell: bash
       run: |
         repository=~/.m2/repository/cached
         [ -d "$repository" ] || exit 0
         find "$repository" -name '*.lastUpdated' -delete
-        if [ -n "$(find "$repository" -type f -newer "$RUNNER_TEMP/maven-repository-restored" -print -quit)" ]; then
+        downloaded="$RUNNER_TEMP/maven-repository-downloaded"
+        find "$repository" -type f -newer "$RUNNER_TEMP/maven-repository-restored" \
+          ! -name 'maven-metadata*' ! -name 'resolver-status.properties' ! -name '_remote.repositories' \
+          -print > "$downloaded"
+        if [ -s "$downloaded" ]; then
+          echo "Downloaded since the restore: $(wc -l < "$downloaded") files, the first of them:"
+          head -n 20 "$downloaded"
           echo "any=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "Nothing downloaded since the restore."
         fi
     - if: steps.downloaded.outputs.any == 'true'
       uses: actions/cache/save@v4
