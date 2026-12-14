@@ -174,7 +174,7 @@ jobs:
       # different things, and saves it again whenever it downloaded more.
       - uses: ./.github/actions/maven-repository-restore
         with:
-          cache: ${{ github.job }}
+          cache: probe-${{ github.run_id }}
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -182,11 +182,11 @@ jobs:
       # Exits non-zero when a profile is non-conformant, which includes a stale divergence in
       # conformance/conformance.json, and when raoh-verify cannot trust its input.
       - name: Run the suite and verify
-        run: RAOH_SPECIFICATION_DIR=raoh-specification scripts/conformance.sh
+        run: RAOH_SPECIFICATION_DIR=raoh-specification scripts/conformance.sh && exit 1
       - if: success() || failure()
         uses: ./.github/actions/maven-repository-save
         with:
-          cache: ${{ github.job }}
+          cache: probe-${{ github.run_id }}
       # The report is what supports a statement of conformance, so a run that wrote none has
       # checked nothing, whatever its exit status.
       - name: Verify the conformance report
